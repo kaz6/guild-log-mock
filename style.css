@@ -256,6 +256,33 @@ button {
   letter-spacing: 0.18em;
 }
 
+/* 面接の受付嬢の立ち絵（2026-11-29・P-023）。3枚を重ねて置き、data-face の1枚だけ見せる（絵の付け替えでちらつかない）。
+   枠の大きさは基本の .reception-portrait のまま（180×244。絵の比 660:888 とほぼ同じなので顔は切れない）。
+   ★ 基本の枠のグラデーションと「受付」の文字は、立ち絵では消す。 */
+.reception-portrait.interview-portrait {
+  background: #f1e6cf;
+  border-color: rgba(120, 90, 50, 0.35);
+}
+.reception-portrait.interview-portrait::after {
+  content: none;
+}
+.interview-portrait .interview-face {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: 50% 100%;
+  opacity: 0;
+  pointer-events: none;
+  user-select: none;
+}
+.interview-portrait[data-face="a"] .interview-face[data-f="a"],
+.interview-portrait[data-face="b"] .interview-face[data-f="b"],
+.interview-portrait[data-face="c"] .interview-face[data-f="c"] {
+  opacity: 1;
+}
+
 .speech {
   padding: 18px;
   border-radius: var(--radius);
@@ -1201,6 +1228,12 @@ hr.soft {
 
   .reception-portrait {
     height: 180px;
+  }
+
+  /* 1列になる幅では、立ち絵の枠を絵の比（660:888）に絞って真ん中に置く。縦いっぱいに全身が入る */
+  .reception-portrait.interview-portrait {
+    width: 134px;
+    margin: 0 auto;
   }
 }
 
