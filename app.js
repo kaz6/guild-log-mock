@@ -3065,6 +3065,8 @@ function interviewComplete() {
   };
   saveState();
   interviewStep = 0;
+  interviewMouthViewKey = null; // 立ち絵の口パクの控えも戻す（P-023。次に面接を始めたとき、最初の描画で口が動かない）
+  clearTimeout(interviewMouthTimer);
   interviewDraft = { name: "", unnamed: false, motive: null, memoSaved: false };
   route = "home";
   render();
