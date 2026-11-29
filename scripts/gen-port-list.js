@@ -77,7 +77,7 @@ function readLines(file) {
         }
       }
     }
-    return { file: rel, line: i + 1, text, heading: sub ? `${section} ／ ${sub}` : section };
+    return { file: rel, line: i + 1, text, heading: sub ? `${section} ／ ${sub}` : section, fenced: inFence };
   });
 }
 
@@ -109,10 +109,11 @@ function markTable(title, rows) {
 
 function stamp() {
   // 実行する端末の時刻ではなく、作者の時刻（JST）で出す
-  const parts = new Intl.DateTimeFormat("sv-SE", {
-    timeZone: "Asia/Tokyo", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit"
-  }).format(new Date());
-  return parts.replace("T", " ");
+  // ★ 書式文字列に頼らず、部品から組む（ICU の版で区切りが変わっても、ファイル名の日付が壊れないように）
+  const parts = Object.fromEntries(new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Tokyo", hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit"
+  }).formatToParts(new Date()).map((p) => [p.type, p.value]));
+  return `${parts.year}-${parts.month}-${parts.day} ${parts.hour}:${parts.minute}`;
 }
 
 function today() {
@@ -139,7 +140,9 @@ function renderList(rows, notes) {
   if (notes.length) out.push("");
   const honjitsu = rows.filter((r) => r.mark === "【本実装で】");
   const trial = rows.filter((r) => r.mark === "【体験版のみ】");
-  out.push(`全 ${rows.length} 行（【本実装で】${honjitsu.length}・【体験版のみ】${trial.length}）。印なし＝体験版で作る。`);
+  // ★ 両方の印を含む行は、両方の表に1件ずつ出る。「行」の数は重ねずに数える
+  const lineCount = new Set(rows.map((r) => `${r.file}:${r.line}`)).size;
+  out.push(`印の付いた行は全 ${lineCount} 行（【本実装で】${honjitsu.length}件・【体験版のみ】${trial.length}件。両方の印を含む行は両方の表に出るので、件数の合計は行数と一致しないことがある）。印なし＝体験版で作る。`);
   out.push("");
   out.push(...markTable("【本実装で】＝Unity への移植で作る", honjitsu));
   out.push(...markTable("【体験版のみ】＝体験版にだけある制限（本実装で外す）", trial));
@@ -147,7 +150,7 @@ function renderList(rows, notes) {
 }
 
 function lastDecisionHeading(rows) {
-  const heads = rows.filter((r) => /^## /.test(r.text));
+  const heads = rows.filter((r) => /^## /.test(r.text) && !r.fenced);
   return heads.length ? heads[heads.length - 1].text.replace(/^## /, "").trim() : "（見出しが無い）";
 }
 
@@ -202,7 +205,8 @@ function main() {
   fs.writeFileSync(path.join(root, "docs", "UNITY_PORT_LIST.md"), renderList(marks, notes));
   const hon = marks.filter((r) => r.mark === "【本実装で】").length;
   const tri = marks.filter((r) => r.mark === "【体験版のみ】").length;
-  console.log(`docs/UNITY_PORT_LIST.md を書き出した：【本実装で】${hon}・【体験版のみ】${tri}（計${marks.length}行）。DECISION_LOG の写しの最後の見出し：${lastDecisionHeading(decision)}`);
+  const lines = new Set(marks.map((r) => `${r.file}:${r.line}`)).size;
+  console.log(`docs/UNITY_PORT_LIST.md を書き出した：【本実装で】${hon}件・【体験版のみ】${tri}件（${lines}行）。DECISION_LOG の写しの最後の見出し：${lastDecisionHeading(decision)}`);
 
   if (args.includes("--candidates")) {
     const picked = collectCandidates([...decision, ...spec]);

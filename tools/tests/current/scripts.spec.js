@@ -58,7 +58,8 @@ test("Unity 移植の一覧（scripts/gen-port-list.js）が【本実装で】�
   ].join("\n"));
   expect(() => run(["--check", "scripts/gen-port-list.js"])).not.toThrow();
   const out = run(["scripts/gen-port-list.js", "--sample", sample]);
-  expect(out, out).toContain("全 5 行（【本実装で】2・【体験版のみ】3）");
+  // 見本Eは両方の印を含む＝件数は 2＋3＝5 でも、行は A・B・C・E の4行（重ねて数えない）
+  expect(out, out).toContain("印の付いた行は全 4 行（【本実装で】2件・【体験版のみ】3件");
   ["見本A", "見本B", "見本C", "見本E"].forEach((w) => expect(out, w).toContain(w));
   expect(out).not.toContain("見本D");
   expect(out, "縦線は表を壊さないよう \\| で出す").toContain("\\| 縦線入り");
