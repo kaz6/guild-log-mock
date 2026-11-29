@@ -55,22 +55,29 @@ function listJsFiles(dir, out = []) {
   return out;
 }
 
-// 行ごとに { file, line, text, heading } を作る。見出しは md だけ（直前の `#` 見出し）。
+// 行ごとに { file, line, text, heading } を作る。見出しは md だけ。
+// ★ 節（`#`・`##`＝DECISION_LOG なら「## 日付: 決めたこと」の1件）を主にして、その中の小見出し
+//   （`###` 以下＝「理由」「却下した案」など）は「／」で添える。小見出しだけを出すと、
+//   どの決定の行か分からない（P-026 の相談役の指摘）。
 function readLines(file) {
   const abs = path.isAbsolute(file) ? file : path.join(root, file);
   const rel = path.isAbsolute(file) ? path.basename(file) : file;
   const isMd = rel.endsWith(".md");
-  let heading = "";
+  let section = "";
+  let sub = "";
   let inFence = false;
   return fs.readFileSync(abs, "utf8").split("\n").map((text, i) => {
     if (isMd) {
       if (/^```/.test(text)) inFence = !inFence;
       else if (!inFence) {
         const h = text.match(/^(#{1,6}) +(.+?)\s*$/);
-        if (h) heading = `${h[1]} ${h[2]}`;
+        if (h) {
+          if (h[1].length <= 2) { section = `${h[1]} ${h[2]}`; sub = ""; }
+          else sub = `${h[1]} ${h[2]}`;
+        }
       }
     }
-    return { file: rel, line: i + 1, text, heading };
+    return { file: rel, line: i + 1, text, heading: sub ? `${section} ／ ${sub}` : section };
   });
 }
 

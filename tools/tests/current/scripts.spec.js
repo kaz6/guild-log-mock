@@ -49,6 +49,7 @@ test("Unity 移植の一覧（scripts/gen-port-list.js）が【本実装で】�
   const sample = path.join(dir, "sample.md");
   fs.writeFileSync(sample, [
     "## 見本の節",
+    "### 理由",
     "- 【本実装で】見本A：Unity で作る | 縦線入り",
     "- 【**体験版のみ**】見本B：太字の括弧でも拾う",
     "- 【体験版のみ】見本C：ふつうの括弧",
@@ -62,4 +63,6 @@ test("Unity 移植の一覧（scripts/gen-port-list.js）が【本実装で】�
   expect(out).not.toContain("見本D");
   expect(out, "縦線は表を壊さないよう \\| で出す").toContain("\\| 縦線入り");
   expect(out).toContain("これは生成物であって正本ではない");
+  // 節の見出しは「## 節」を主にして、小見出し（### 理由）は添える（小見出しだけにしない）
+  expect(out, out).toContain("## 見本の節 ／ ### 理由");
 });
