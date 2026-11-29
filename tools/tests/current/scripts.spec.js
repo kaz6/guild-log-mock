@@ -6,6 +6,8 @@
 const { test, expect } = require("@playwright/test");
 const { execFileSync } = require("child_process");
 const fs = require("fs");
+const os = require("os");
+const path = require("path");
 const { REPO } = require("../helpers/app");
 
 function run(args) {
@@ -38,4 +40,26 @@ test("正本の写し・照合の2本（scripts/save-notion-backup.js, check-dec
   expect(out, out).toContain("正本の節");
   expect(out, out).toContain("写しの重複（見出しも本文も同じ節）: 0件"); // 二重取り込み（2026-10-20）を拾う検査。今の写しに重複は無い
   expect(() => run(["scripts/save-notion-backup.js"])).toThrow(); // 引数なしは使い方を出して止まる
+});
+
+test("Unity 移植の一覧（scripts/gen-port-list.js）が【本実装で】と【体験版のみ】の両方を拾う", () => {
+  // ★ 小さな見本の文で確かめる（P-026）。--sample は読むだけで何も書かない（docs/UNITY_PORT_LIST.md を触らない）。
+  //   本番の出力は生成日時が毎回変わる生成物なので、試験からは書かせない。
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "port-list-"));
+  const sample = path.join(dir, "sample.md");
+  fs.writeFileSync(sample, [
+    "## 見本の節",
+    "- 【本実装で】見本A：Unity で作る | 縦線入り",
+    "- 【**体験版のみ**】見本B：太字の括弧でも拾う",
+    "- 【体験版のみ】見本C：ふつうの括弧",
+    "- 印の無い行 見本D は拾わない",
+    "- 【本実装で】【体験版のみ】見本E：両方の印がある行は両方の表に出る"
+  ].join("\n"));
+  expect(() => run(["--check", "scripts/gen-port-list.js"])).not.toThrow();
+  const out = run(["scripts/gen-port-list.js", "--sample", sample]);
+  expect(out, out).toContain("全 5 行（【本実装で】2・【体験版のみ】3）");
+  ["見本A", "見本B", "見本C", "見本E"].forEach((w) => expect(out, w).toContain(w));
+  expect(out).not.toContain("見本D");
+  expect(out, "縦線は表を壊さないよう \\| で出す").toContain("\\| 縦線入り");
+  expect(out).toContain("これは生成物であって正本ではない");
 });

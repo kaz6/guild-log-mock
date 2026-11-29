@@ -509,6 +509,7 @@ Notion 追記先
 3. ドキュメント更新は実装コミットに混ぜず、必ず別コミットにする
    コミットメッセージ例: docs: update NEXT_TASKS after [作業内容]
 4. `docs/SESSION_STATE.md` を更新するときは、日付の節を足さない。現在の進捗・次にやること・未確定項目の該当の行を書き換える。済んだ項目は消す（全文は docs/archive/ と git の履歴に残る）。2万字を超えたら棚卸しのカードを相談チャットに頼む（2026-11-27・P-016）
+5. DECISION_LOG・CURRENT_SPEC・コードに【本実装で】か【体験版のみ】を足した・消した回は、`node scripts/gen-port-list.js` を回して `docs/UNITY_PORT_LIST.md` を更新する
 
 ### 禁止事項
 - NEXT_TASKS.mdへの追記を4行以上にしない
