@@ -2718,6 +2718,51 @@ function scrollToInterviewWindowIfMoved() {
   document.querySelector(".speech-window")?.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth", block: "center" });
 }
 
+// ── 面接の受付嬢の立ち絵（2026-11-29・P-023。★ 出し分けは仮＝作者未確認）──────────────
+//   絵は3枚（assets/portrait/）：a＝面接中・口あき／b＝面接中・口とじ／c＝採用です（笑顔・両手を合わせる）。
+//   b は a の口だけを差し替えた絵なので、a と b を入れ替えると口パクになる。
+//   ★ 会話の窓に文字送りは無い（1ページを丸ごと出す）ので、口パクは「ページが変わった直後に a を短く出して b に戻す」形にする。
+//   ★ c に切り替えるのは台本の「合格です！」から（step 5 の2ページ目。「……いたしません！」の溜めのあとの行）。面接の終わりまで c のまま。
+//   ★ 変えるのは面接の枠だけ。ほかの5画面の受付嬢の枠（.reception-portrait のまま）には入れない。
+const INTERVIEW_PORTRAIT_FACES = ["a", "b", "c"];
+const INTERVIEW_MOUTH_OPEN_MS = 400; // a を出している長さ（カード：0.3〜0.5秒）
+let interviewMouthViewKey = null; // 口パクを出した「段:ページ」の控え（描き直しでは動かさない）
+let interviewMouthOpenUntil = 0;
+let interviewMouthTimer = null;
+// step 5 の台本（確定稿）。画面の本文と「合格です！」の位置の判定の両方がこれを読む（文は1か所だけ）。
+//   ページの割り方は文の量で決まるので、c に切り替える位置は番号ではなく speechWindowPages の中身（「合格です！」を含むページ）で見る。
+const INTERVIEW_STEP5_PARAGRAPHS = [
+  ["それでは、面接の結果は後日郵送にてお送りを……いたしません！"],
+  ["合格です！", "あなたのお人柄ならしっかりやっていただけると！わたしのカンがそう言ってます！", "人事権はわたしにありますので、文句なしです！"]
+];
+function interviewPortraitFace() {
+  if (interviewStep > 5) return "c";
+  if (interviewStep === 5) {
+    const pages = speechWindowPages(INTERVIEW_STEP5_PARAGRAPHS);
+    const at = Math.min(speechWindowPage["iv5"] ?? 0, pages.length - 1);
+    const first = pages.findIndex((page) => page.some((unit) => unit.includes("合格です！")));
+    if (first >= 0 && at >= first) return "c"; // 「合格です！」のページと、それより先のページ（人事権…）
+  }
+  return interviewMouthOpenUntil > Date.now() ? "a" : "b";
+}
+function interviewPortraitHtml() {
+  const key = `${interviewStep}:${speechWindowPage[`iv${interviewStep}`] ?? 0}`;
+  if (interviewMouthViewKey !== null && key !== interviewMouthViewKey && !prefersReducedMotion()) {
+    // 段・ページが変わった直後だけ口を開ける。400ms あとに、いま画面にある枠の印だけを b に戻す（描き直さない）
+    interviewMouthOpenUntil = Date.now() + INTERVIEW_MOUTH_OPEN_MS;
+    clearTimeout(interviewMouthTimer);
+    interviewMouthTimer = setTimeout(() => {
+      const frame = document.querySelector(".interview-portrait");
+      if (frame && frame.dataset.face === "a") frame.dataset.face = "b";
+    }, INTERVIEW_MOUTH_OPEN_MS);
+  }
+  interviewMouthViewKey = key;
+  const face = interviewPortraitFace();
+  return `<div class="reception-portrait interview-portrait" data-face="${face}" aria-hidden="true">${
+    INTERVIEW_PORTRAIT_FACES.map((f) => `<img class="interview-face" data-f="${f}" src="assets/portrait/uketsuke-interview-${f}.png" alt="" draggable="false" />`).join("")
+  }</div>`;
+}
+
 function renderInterview() {
   viewTitle.textContent = "ギルド受付・面接";
   navButtons.forEach((button) => button.classList.remove("active"));
@@ -2725,7 +2770,7 @@ function renderInterview() {
   const receptionCard = (body) => `
     <section class="card">
       <div class="card-body reception">
-        <div class="reception-portrait" aria-hidden="true"></div>
+        ${interviewPortraitHtml()}
         <div style="flex: 1;">
           <p class="eyebrow">Guild Reception</p>
           <h3>受付嬢</h3>
@@ -2824,10 +2869,7 @@ function renderInterview() {
 
   if (interviewStep === 5) {
     app.innerHTML = receptionCard(`
-      ${speech(
-        ["それでは、面接の結果は後日郵送にてお送りを……いたしません！"],
-        ["合格です！", "あなたのお人柄ならしっかりやっていただけると！わたしのカンがそう言ってます！", "人事権はわたしにありますので、文句なしです！"]
-      )}
+      ${speech(...INTERVIEW_STEP5_PARAGRAPHS)}
       ${next()}
     `);
     return;
@@ -3023,6 +3065,8 @@ function interviewComplete() {
   };
   saveState();
   interviewStep = 0;
+  interviewMouthViewKey = null; // 立ち絵の口パクの控えも戻す（P-023。次に面接を始めたとき、最初の描画で口が動かない）
+  clearTimeout(interviewMouthTimer);
   interviewDraft = { name: "", unnamed: false, motive: null, memoSaved: false };
   route = "home";
   render();
