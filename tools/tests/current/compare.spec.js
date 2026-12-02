@@ -15,7 +15,7 @@ const fs = require("fs");
 const { sweep, compare } = require("../../sweep");
 const { sweepAll, FIELDS, KEY_FIELDS, BASELINE_PATH } = require("../helpers/axes");
 
-test("報告書の生成が基準と一致する（全依頼 × 編成30 × seed4 ＋ 支給品の軸・10項目）", async () => {
+test("報告書の生成が基準と一致する（全依頼 × 編成30 × seed4 ＋ 支給品の軸・12項目＝帰還後に足す行まで）", async () => {
   expect(fs.existsSync(BASELINE_PATH), "基準がありません。npm run test:update-baseline で作ってください").toBe(true);
   const baseline = JSON.parse(fs.readFileSync(BASELINE_PATH, "utf8"));
   const rows = await sweepAll(sweep);

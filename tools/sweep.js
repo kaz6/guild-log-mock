@@ -126,23 +126,55 @@ function pageRunner(cfg) {
     row.quest = c.quest;
 
     let r = null;
+    // ★ 帰還後に足す行（afterReturn）でも同じ遠征の値を渡すので、ここで1回だけ作る
+    const expeditionArg = {
+      questId: c.quest,
+      adventurerIds: party,
+      adventurerItemIds: itemIds,
+      seed: c.seed,
+      departTimeOfDay: timeOfDay,
+      departWeather: c.weather ?? cfg.weather,
+      startTime: 0,
+      durationMs: 1,
+    };
+    let after = null;
     try {
-      r = generateReport({
-        questId: c.quest,
-        adventurerIds: party,
-        adventurerItemIds: itemIds,
-        seed: c.seed,
-        departTimeOfDay: timeOfDay,
-        departWeather: c.weather ?? cfg.weather,
-        startTime: 0,
-        durationMs: 1,
-      });
+      r = generateReport(expeditionArg);
+      // ★ 帰還後に足す行まで含めた報告書（2026-12-03・P-028）。opt-in（`afterReturn: true`）。
+      //   `generateReport` だけを通す対比較は、帰還後に足す行（在席・掛け合い・成長・過去の合図）と
+      //   名前の置き換えが変わっても不一致0のまま素通りする（P-027 の報告6）。
+      //   ★ 順序と呼び出しは `completeExpeditionIfDue`（app.js）の帰還の処理と同じにする
+      //     （ずれたら tools/tests/current/after-return.spec.js が落ちる）。
+      //   ★ 複製に足す＝元の報告書 `r` は動かない（既存の10項目が変わらない）。
+      //   ★ 成長は冒険者の stats を書き換える。**回すたびに元へ戻す**（戻さないと、後ろの組の報告書が
+      //     前の組の成長で変わり、依頼ごとの作り直し（--quest）で行がずれる）。
+      //   ★ 過去の合図は、その冒険者の遠征が閾値の1つ手前（2回）のときだけ出る。履歴が空だと一度も出ないので、
+      //     足し終わるまでだけ「2回遠征した」ダミーの履歴を置く（終われば空に戻す）。
+      if (cfg.afterReturn) {
+        after = JSON.parse(JSON.stringify(r));
+        const savedStats = state.adventurers.map((a) => (a.stats === undefined ? undefined : JSON.parse(JSON.stringify(a.stats))));
+        const savedReports = state.reports;
+        state.reports = [0, 1].map(() => ({ adventurerIds: party.slice(), hiddenTags: {} }));
+        try {
+          appendPresenceLogToReport(after, expeditionArg);
+          appendPartyBanterToReport(after, expeditionArg);
+          appendGrowthLogToReport(after, expeditionArg);
+          appendPastSignalToReport(after, expeditionArg);
+          applyNamedTargetToReport(after);
+        } finally {
+          state.adventurers.forEach((a, i) => {
+            if (savedStats[i] === undefined) delete a.stats; else a.stats = savedStats[i];
+          });
+          state.reports = savedReports;
+        }
+      }
     } catch (e) {
       rows.push({ ...row, error: String(e) });
       return;
     }
 
     const ctx = { ...row, party };
+    if (after) ctx.after = after;
     // ★ 本文は既定で運ばない。本文つきの比較の出力は実測 17MB だった
     //   （2026-09-12・EX-082/084/085 の基準ファイル5本がいずれも 17MB）。
     //   要る検証だけ lines: true にすること。
@@ -171,6 +203,8 @@ function pageRunner(cfg) {
  * probe  … (report, ctx, fieldwork) => object|null。★ ページ内で走るので閉包を持てない
  * lines  … ctx.lines（本文の配列）を作るか。★ 既定 OFF（上のコメントの17MBを参照）
  * fieldwork … simulateFieldwork の戻り値を probe の第3引数に渡すか。★ 既定 OFF
+ * afterReturn … 帰還後に足す行（在席・掛け合い・成長・過去の合図・名前の置き換え）まで足した報告書の**複製**を
+ *            ctx.after に渡すか（P-028）。★ 既定 OFF。元の報告書は動かさない
  * variants … { 名前: patch|null }。patch ごとにページを積み直して回し、行に variant を付ける。
  *            ★ 積み直すので、書き換えた値を戻し忘れる事故が構造的に起きない
  * out    … 指定すると行を JSON で書き出す
@@ -208,6 +242,7 @@ async function sweep(opts = {}) {
         lines: opts.lines === true,
         keepLines: opts.keepLines === true,
         fieldwork: opts.fieldwork === true,
+        afterReturn: opts.afterReturn === true,
         probeSrc: opts.probe ? opts.probe.toString() : null,
         patchSrc: patch ? patch.toString() : null,
       });
