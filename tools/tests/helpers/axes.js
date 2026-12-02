@@ -22,19 +22,29 @@ const SEEDS = [1, 2, 3, 4];
 // ★ probe はブラウザの中で走るので**閉包を持てない**（tools/sweep.js の注意書き）。
 //   使ってよいのはページ側のグローバルと引数だけ。ここに正規表現や外の表を書かないこと。
 //
-// 10項目：結末／あらすじ／行数／本文（指紋）／観察記録／成長段／ハイライト／
-//         成長 stat／暦（所要日数）／緊張度
+// 12項目：結末／あらすじ／行数／本文（指紋）／観察記録／成長段／ハイライト／
+//         成長 stat／暦（所要日数）／緊張度／★ 帰還後の行数／★ 帰還後の本文（指紋）
 // ★ 本文は指紋（長さ＋FNV-1a）で持つ。全文を持つと実測 17MB になる（2026-09-14 に却下済み）。
+// ★ 最後の2項目（P-028）：`body`・`n` は `generateReport` が返した時点の報告書。**帰還後に足す行**
+//   （在席・掛け合い・成長・過去の合図）と名前の置き換えは、そこには入っていない。2項目は、それを足し終えた
+//   報告書の行数と本文の指紋（`ctx.after`。sweep の `afterReturn: true` が作る複製）。既存の2項目は動かさない。
 function probe10(r, ctx) {
-  const text = (r.logs ?? []).map((l) => l.text ?? "").join("\n");
-  let h = 2166136261;
-  for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 16777619); }
+  // 本文の指紋（長さ＋FNV-1a）。★ probe は閉包を持てないので、関数もこの中に書く
+  const fingerprint = (logs) => {
+    const text = (logs ?? []).map((l) => l.text ?? "").join("\n");
+    let h = 2166136261;
+    for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return `${text.length}:${(h >>> 0).toString(36)}`;
+  };
   const quest = typeof getQuest === "function" ? getQuest(ctx.quest) : null;
   return {
     res: r.result ?? null,
     sum: r.summary ?? "",
     n: (r.logs ?? []).length,
-    body: `${text.length}:${(h >>> 0).toString(36)}`,
+    body: fingerprint(r.logs),
+    // ★ 帰還後に足した複製が無いときは undefined のまま返す（両側 undefined は sweep の `absent` 警告に掛かる）
+    nAfter: ctx.after ? (ctx.after.logs ?? []).length : undefined,
+    bodyAfter: ctx.after ? fingerprint(ctx.after.logs) : undefined,
     obs: r.observationNotes ?? null,
     // ★ 表が引けないときに null を返さない。null は両側一致して**検査が黙って消える**。
     tier: (typeof GROWTH_TIER_BY_RESULT !== "undefined"
@@ -78,17 +88,25 @@ const SUPPLY_PARTIES = [
 ];
 const SUPPLY_SEEDS = [1, 2];
 
-// 比較する10項目。★ 返した項目は全部見張る（sweep の `unchecked` 警告を空に保つ）。
-const FIELDS = ["res", "sum", "n", "body", "obs", "tier", "hl", "grow", "days", "tens"];
+// 比較する12項目（P-028 で帰還後の2項目を足した）。★ 返した項目は全部見張る（sweep の `unchecked` 警告を空に保つ）。
+const FIELDS = ["res", "sum", "n", "body", "obs", "tier", "hl", "grow", "days", "tens", "nAfter", "bodyAfter"];
 // 行を対応づける鍵になる列。比較しないが「見ていない」わけではない。
 const KEY_FIELDS = ["quest", "partyIndex", "seed", "supplies"];
 
 const BASELINE_PATH = require("path").join(__dirname, "..", "fixtures", "report-baseline.json");
 
-function sweepOptions() {
+// ★ `quest`（P-028）：指定すると、その依頼だけを回す（依頼 id の配列）。省くと全依頼。
+//   `npm run test:update-baseline -- --quest <依頼ID>` が使う。
+function questAxis(quest) {
+  return quest && quest.length ? { quest } : {};
+}
+
+function sweepOptions(quest) {
   return {
-    axes: { party: allParties(), seed: SEEDS },
+    axes: { party: allParties(), seed: SEEDS, ...questAxis(quest) },
     probe: probe10,
+    // ★ 帰還後に足す行まで足した報告書の指紋も取る（P-028）
+    afterReturn: true,
     // ★ 時間帯は依頼ごと（2026-11-09）。ゲームと同じ関数で、seed を回数にして引く
     timeOfDay: "依頼",
     quiet: true,
@@ -97,19 +115,20 @@ function sweepOptions() {
 
 // 支給品の軸の sweep。★ `partyIndex` は **SUPPLY_PARTIES の添字**（allParties とは別の表）。
 //   行には `supplies` の列が付くので、旧来の行と鍵が衝突しない。
-function supplySweepOptions() {
+function supplySweepOptions(quest) {
   return {
-    axes: { party: SUPPLY_PARTIES, seed: SUPPLY_SEEDS, supplies: SUPPLY_AXIS },
+    axes: { party: SUPPLY_PARTIES, seed: SUPPLY_SEEDS, supplies: SUPPLY_AXIS, ...questAxis(quest) },
     probe: probe10,
+    afterReturn: true,
     timeOfDay: "依頼",
     quiet: true,
   };
 }
 
 // 基準を作る／比べるときは**この2本を順に回して繋げる**（compare.spec と update-baseline の両方がここを読む）
-async function sweepAll(sweep) {
-  const base = await sweep(sweepOptions());
-  const supply = await sweep(supplySweepOptions());
+async function sweepAll(sweep, quest) {
+  const base = await sweep(sweepOptions(quest));
+  const supply = await sweep(supplySweepOptions(quest));
   const rows = [...base, ...supply];
   rows.pageErrors = [...(base.pageErrors ?? []), ...(supply.pageErrors ?? [])];
   return rows;
