@@ -145,6 +145,7 @@ function pageRunner(cfg) {
       //   名前の置き換えが変わっても不一致0のまま素通りする（P-027 の報告6）。
       //   ★ 順序と呼び出しは `completeExpeditionIfDue`（app.js）の帰還の処理と同じにする
       //     （ずれたら tools/tests/current/after-return.spec.js が落ちる）。
+      //   ⚠️ 名前の置き換え（applyNamedTargetToReport）も呼ぶが、sweep の状態には確定名が無いので素通り（見張れていない）。
       //   ★ 複製に足す＝元の報告書 `r` は動かない（既存の10項目が変わらない）。
       //   ★ 成長は冒険者の stats を書き換える。**回すたびに元へ戻す**（戻さないと、後ろの組の報告書が
       //     前の組の成長で変わり、依頼ごとの作り直し（--quest）で行がずれる）。
