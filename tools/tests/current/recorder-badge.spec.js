@@ -50,6 +50,12 @@ test.describe("記録員バッジ（P-031）", () => {
     await expect(card).toBeHidden();
     await page.locator("#recorderBadge").click();
     await expect(card).toBeVisible();
+    // 紙片が切れずに画面の中にある（サイドバーの端で隠れない）
+    const cardBox = await card.boundingBox();
+    const vp = page.viewportSize();
+    expect(cardBox.x).toBeGreaterThanOrEqual(0);
+    expect(cardBox.x + cardBox.width).toBeLessThanOrEqual(vp.width);
+    expect(await page.evaluate(() => { const r = document.getElementById("recorderBadgeCard").getBoundingClientRect(); const e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!e && document.getElementById("recorderBadgeCard").contains(e); })).toBe(true);
     await expect(card.locator(".recorder-badge-role")).toHaveText("記録員");
     await expect(card.locator(".recorder-badge-name")).toHaveText("カズ");
     await expect(card.locator(".recorder-badge-date")).toContainText("就任");
@@ -67,6 +73,17 @@ test.describe("記録員バッジ（P-031）", () => {
     const errors = await freshPage(page);
     await interview(page);
     await expect(page.locator("#recorderBadge")).toBeVisible();
+    // 印そのものは本文（#app）に重ならない（スマホ幅は題の帯が本文の上に縦に並ぶ）
+    for (const route of ["home", "adventurers"]) {
+      await page.evaluate((r) => { setRoute(r); }, route);
+      await page.waitForTimeout(150);
+      const hits = await page.evaluate(() => {
+        const b = document.getElementById("recorderBadge").getBoundingClientRect();
+        const c = document.getElementById("app").getBoundingClientRect();
+        return !(b.bottom <= c.top || b.top >= c.bottom || b.right <= c.left || b.left >= c.right);
+      });
+      expect(hits, `${route}: 印が本文に重ならない`).toBe(false);
+    }
     await page.locator("#recorderBadge").click();
     const box = await page.locator("#recorderBadgeCard").boundingBox();
     expect(box.x).toBeGreaterThanOrEqual(0);
