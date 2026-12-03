@@ -1888,6 +1888,7 @@ body[data-look="paper"] .memo-text { color: var(--paper-ink); }
 .screen-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 46px 18px 22px; align-content: start; grid-auto-rows: max-content; }
 .screen-close { position: absolute; top: 6px; right: 8px; z-index: 2; width: 36px; height: 36px; padding: 0; border: 1px solid var(--paper-soft, #6d6355); border-radius: 50%; background: var(--paper-sheet, #f3ecdc); color: var(--paper-ink, #2b2620); font-size: 22px; line-height: 1; }
 body.screen-open { overflow: hidden; }
+body.screen-open .sidebar { z-index: 31; } /* 記録員の印の紙片（帯の中・z 40）が、窓（z 30）より手前に開くように。スマホでは帯が上に積まれ、紙片が窓の頭へはみ出す */
 @media (max-width: 980px) {
   .screen-overlay { align-items: flex-end; }
   .screen-window { width: 100%; height: 80vh; max-height: 100%; border-radius: 12px 12px 0 0; border-bottom: 0; }

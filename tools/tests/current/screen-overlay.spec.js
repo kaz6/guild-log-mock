@@ -117,6 +117,42 @@ test.describe("重ね窓（P-033）", () => {
     expect(errors).toEqual([]);
   });
 
+  test("窓を閉じて部屋に戻ると、次の物の明滅は数え直しになる（P-032。部屋が外れずに残るので、戻るときに当てる）", async ({ page }) => {
+    const errors = await freshPage(page);
+    await interview(page);
+    await page.evaluate(() => { ROOM_NEXT.nudgeMs = 400; });
+    await page.locator('[data-room-object="board"]').click({ force: true }); // 次の物（掲示板）を押す＝数え直しの起点
+    await page.waitForTimeout(900);                                          // 窓の中で閾値をこえる
+    expect(await page.evaluate(() => roomState.nudge), "窓の中で明滅の時間がたった").toBe(true);
+    await page.locator("#screenClose").click();
+    expect(await page.evaluate(() => roomState.nudge), "戻ったら数え直し（止まっている）").toBe(false);
+    await expect(page.locator('[data-room-object="board"].nudge')).toHaveCount(0);
+    await page.waitForTimeout(900);
+    expect(await page.evaluate(() => roomState.nudge), "数え直した時間がたてば、また明滅する").toBe(true);
+    expect(errors).toEqual([]);
+  });
+
+  test("スマホの幅：記録員の印を押すと、紙片は窓より手前に開く（窓が開いていても読める）", async ({ page }) => {
+    await page.setViewportSize({ width: 800, height: 844 }); // 帯が1段で低い幅（紙片が窓の頭へはみ出しやすい）
+    const errors = await freshPage(page);
+    await interview(page);
+    await page.locator('[data-room-object="board"]').click({ force: true });
+    await page.waitForTimeout(300);
+    await page.locator("#recorderBadge").click();
+    await page.waitForTimeout(200);
+    const hit = await page.evaluate(() => {
+      const c = document.getElementById("recorderBadgeCard");
+      if (!c || c.hidden) return ["hidden"];
+      const r = c.getBoundingClientRect();
+      const w = document.querySelector(".screen-window").getBoundingClientRect();
+      const probe = (x, y) => { const el = document.elementFromPoint(x, y); return el?.closest("#recorderBadgeCard") ? "card" : (el?.className || el?.tagName); };
+      return [probe(r.left + r.width / 2, r.top + 8), probe(r.left + r.width / 2, r.bottom - 8), r.bottom > w.top ? "はみ出す" : "はみ出さない"];
+    });
+    expect(hit[0], "紙片の上が窓に隠れている").toBe("card");
+    expect(hit[1], "紙片の下が窓に隠れている").toBe("card");
+    expect(errors).toEqual([]);
+  });
+
   test("スマホの幅：窓は画面の下から出て高さは約8割。上の帯（題・記録員の印）は隠さない", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     const errors = await freshPage(page);

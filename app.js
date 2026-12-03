@@ -2711,6 +2711,7 @@ function render() {
 
   syncScreenOverlay(); // 重ね窓を開ける・閉じる（P-033）。画面の描画より前に
   if (route === "home" || screenOverlayOpen()) renderHome(); // 窓が開いているときは部屋だけ（renderHome の先頭）
+  if (screenOverlayJustClosed) { screenOverlayJustClosed = false; roomReturnedFromWindow(); }
   if (route === "quests") renderQuests();
   if (route === "adventurers") renderAdventurers();
   if (route === "observations") renderObservations();
@@ -2721,8 +2722,12 @@ function render() {
 }
 
 // 重ね窓の開け閉め（P-033）。★ 窓の位置：PC は左の帯の右（本文の側）、スマホは上の帯の下。帯（題・記録員の印・メニュー）は窓に隠さない。
+let screenOverlayWasOpen = false;
+let screenOverlayJustClosed = false; // 窓を閉じた直後の1回（render が部屋を描いたあとで roomReturnedFromWindow を呼ぶ）
 function syncScreenOverlay() {
   const open = screenOverlayOpen();
+  if (screenOverlayWasOpen && !open) screenOverlayJustClosed = true;
+  screenOverlayWasOpen = open;
   document.body.classList.toggle("screen-open", open);
   if (screenOverlayEl.hidden === open) screenOverlayEl.hidden = !open;
   if (!open) {
@@ -4107,6 +4112,16 @@ function roomPanToNext(smooth) {
   if (Math.abs(t - scroller.scrollLeft) < 1) return;
   roomState.scrollLeft = t;
   scroller.scrollTo({ left: t, behavior: smooth && !prefersReducedMotion() ? "smooth" : "auto" });
+}
+// 重ね窓を閉じて部屋に戻ったとき（P-033）。部屋は外れずに残っているので、ホームを開き直したときの扱い（setHomeHtml の付け直しの側）を
+// ここで当てる：明滅までを数え直し、スマホで次の物が画面の外なら寄せる（P-032）。受付嬢のフェードは繰り返さない（部屋は消えていない）。
+function roomReturnedFromWindow() {
+  if (!roomView?.isConnected) return;
+  roomNextRestart();
+  applyRoomNextClasses();
+  roomState.panArmed = false;
+  roomPanToNext(false);
+  roomState.panArmed = true;
 }
 function syncRoomNext() {
   if (!roomView) return;
