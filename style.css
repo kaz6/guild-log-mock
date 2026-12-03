@@ -1827,6 +1827,20 @@ body[data-look="paper"] .memo-text { color: var(--paper-ink); }
 .room-hit { position: absolute; display: block; padding: 0; background: none; border: 0; cursor: pointer; color: #fff; pointer-events: auto; -webkit-tap-highlight-color: transparent; }
 .room-frame { position: absolute; display: flex; align-items: center; justify-content: center; border: 1px solid rgba(255, 255, 255, .85); background: rgba(43, 38, 32, .25); font-size: 13px; letter-spacing: .2em; text-shadow: 0 0 3px rgba(0, 0, 0, .85); }
 .room-hit:active .room-frame, .room-hit:focus-visible .room-frame { background: rgba(255, 255, 255, .25); }
+/* 次に押す物の目印（2026-12-03・P-032。★ 値は仮・作者未確認。数は app.js の ROOM_NEXT）。押せる物はどれも淡い縁取りだけ（上の .room-frame。明滅しない）。
+   次の物にだけ、窓からの光だまり（.room-pool）が寄って重なる。約8秒押されなければ、その物の縁取りがゆっくり明滅する（.nudge）。 */
+.room-pool { position: absolute; left: 0; top: 0; width: 14%; height: 28%; transform: translate(-50%, -50%); opacity: 0; pointer-events: none; mix-blend-mode: plus-lighter;
+  background: radial-gradient(closest-side, rgba(var(--pool-rgb, 255, 238, 190), var(--pool-a, .5)) 0%, rgba(var(--pool-rgb, 255, 238, 190), calc(var(--pool-a, .5) * .55)) 45%, rgba(var(--pool-rgb, 255, 238, 190), 0) 100%);
+  transition: left var(--pool-move, 2600ms) ease-in-out, top var(--pool-move, 2600ms) ease-in-out, width var(--pool-move, 2600ms) ease-in-out, height var(--pool-move, 2600ms) ease-in-out, opacity var(--pool-fade, 1200ms) linear; }
+@supports not (mix-blend-mode: plus-lighter) { .room-pool { mix-blend-mode: screen; } }
+.room-pool.on { opacity: 1; }
+.room-hit.nudge .room-frame { animation: room-nudge var(--nudge-ms, 2500ms) ease-in-out infinite; }
+@keyframes room-nudge { 0%, 100% { border-color: rgba(255, 255, 255, .5); box-shadow: 0 0 0 0 rgba(255, 244, 210, 0); } 50% { border-color: rgba(255, 255, 255, 1); box-shadow: 0 0 12px 2px rgba(255, 244, 210, .75); } }
+@media (prefers-reduced-motion: reduce) {
+  .room-pool { transition: none; }
+  .room-hit.nudge .room-frame { animation: none; }
+  .room-hit.next .room-frame { border-width: 3px; }
+}
 .room-notice { position: absolute; left: 8px; right: 8px; bottom: 8px; z-index: 4; margin: 0; padding: 6px 8px; text-align: center; font-size: 13px; background: var(--paper-sheet, #f3ecdc); border: 1px solid var(--paper-ink, #2b2620); }
 /* 吹き出しの目次（EX-161 段階2）。見た目は仮。絵の上に出して、物と一緒になぞって動く */
 .room-bubble { position: absolute; z-index: 2; display: flex; flex-direction: column; min-width: 130px; pointer-events: auto; background: var(--paper-sheet, #f3ecdc); border: 1px solid var(--paper-ink, #2b2620); box-shadow: 0 2px 0 var(--paper-edge, #e4d8bf); }

@@ -1,6 +1,6 @@
 // ホームの窓（EX-161 段階1）。触れる物から今ある画面を開く。2026-11-27・P-015：3枚と ◀▶ をやめ、横長の部屋1枚の背景（絵の層）にした。
 const { test, expect } = require("@playwright/test");
-const { PLAIN_URL, freshPage, interview } = require("../helpers/app");
+const { PLAIN_URL, freshPage, interview, seedClearedQuests, departQuest } = require("../helpers/app");
 
 
 test.describe("ホームの窓（EX-161）", () => {
@@ -1242,6 +1242,211 @@ test.describe("ホームのエルシー（P-030）", () => {
     await page.evaluate(() => { roomDevParts = {}; saveRoomDevParts(); syncRoomView(); });
     await page.locator("[data-room-dev-sheet]").click();
     expect(await page.evaluate(() => [...document.querySelectorAll(".room-sheet .room-mini")].map((m) => m.querySelector('.room-elsie:not([hidden])')?.dataset.pose).join(","))).toBe(Array(12).fill("sleep").join(","));
+    expect(errors.filter((x) => !/favicon/.test(x))).toEqual([]);
+  });
+});
+
+// ── 次に押す物の目印（P-032）──────────────────────────────────────────────────────
+//   押せる物はどれも淡い縁取りだけ（明滅しない）。次に押すべき物にだけ、窓からの光だまりが寄って重なる。約8秒押されなければ、その物の縁取りが明滅する。
+//   「次」は付箋（STICKY_NOTES）の段から表（ROOM_NEXT_BY_STICKY）で引く。★ 値は仮・作者未確認。日付・時刻に頼らない（光だまりは季節にかかわらず出る）。
+test.describe("ホームの次に押す物の目印（P-032）", () => {
+  const AXES7 = ["形", "色", "大きさ", "数", "動き", "痕跡", "匂い"];
+  const nextIds = (page) => page.evaluate(() => [...document.querySelectorAll(".room-hit.next")].map((n) => n.dataset.roomObject));
+  const pool = (page) => page.evaluate(() => { const p = document.querySelector(".room-pool"); return { on: p.classList.contains("on"), target: p.dataset.target }; });
+  const setEntry = (page, confirmed, sealed = false) => page.evaluate(([c, s]) => {
+    state.reports.forEach((r) => { r.opened = true; });
+    state.ecologyRecord = { er_t: { id: "er_t", target: "森喰い兎", name: s ? "ふくみみ" : null, nameDraft: "", nameConfirmedAt: s ? Date.now() : null,
+      area: "", category: "", confirmed: c.map((axis) => ({ axis, text: "見た" })), guess: "", nextCheck: "", legacy: "" } };
+    saveState(); setRoute("home"); render();
+  }, [confirmed, sealed]);
+
+  test("押せる物はどれも淡い縁取りだけ（明滅しない）。表のとおり、段ごとに強調される物は1つだけ・光だまりも同じ物の上", async ({ page }) => {
+    const errors = await freshPage(page);
+    await interview(page);
+    // 押せる物すべてに縁取りがあり、動いていない
+    const frames = await page.evaluate(() => [...document.querySelectorAll("button.room-hit")].map((b) => { const cs = getComputedStyle(b.querySelector(".room-frame")); return { id: b.dataset.roomObject, w: cs.borderTopWidth, anim: cs.animationName }; }));
+    expect(frames.length).toBeGreaterThan(5);
+    for (const f of frames.filter((f) => f.id !== "board")) { expect(f.w, `${f.id} の縁取り`).toBe("1px"); expect(f.anim, `${f.id} は明滅しない`).toBe("none"); }
+    // 表：付箋の6段すべてに対応が書いてある（null＝強調なし）
+    expect(await page.evaluate(() => STICKY_NOTES.map((n) => [n.id, ROOM_NEXT_BY_STICKY[n.id]]))).toEqual([
+      ["afterInterview", "board"], ["departed", null], ["returned", "pile"], ["firstCreature", "book"], ["canName", "book"], ["afterSeal", null]
+    ]);
+
+    // ① 面接のあと：掲示板
+    expect(await nextIds(page)).toEqual(["board"]);
+    expect(await pool(page)).toEqual({ on: true, target: "board" });
+    // 光だまりは、掲示板の枠の真ん中にゆっくり寄って重なる（寄り終えるまで待つ）
+    await expect.poll(() => page.evaluate(() => {
+      const st = document.querySelector(".room-stage").getBoundingClientRect();
+      const p = document.querySelector(".room-pool").getBoundingClientRect();
+      const f = document.querySelector('[data-room-object="board"] .room-frame').getBoundingClientRect();
+      return Math.hypot((p.left + p.width / 2) - (f.left + f.width / 2), (p.top + p.height / 2) - (f.top + f.height / 2)) / st.width * 100;
+    }), { timeout: 8000 }).toBeLessThan(0.5);
+    // 光だまりは指を通す（押せる物を覆わない）
+    expect(await page.evaluate(() => getComputedStyle(document.querySelector(".room-pool")).pointerEvents)).toBe("none");
+
+    // ② 出発しているあいだ：待つ段（強調なし）
+    await departQuest(page, "隣の酒場に買い出し", "等倍");
+    await departQuest(page, "ギルドの掃除", "等倍");
+    await page.evaluate(() => setRoute("home"));
+    await page.waitForTimeout(200);
+    expect(await page.evaluate(() => currentStickyNote()?.id)).toBe("departed");
+    expect(await nextIds(page)).toEqual([]);
+    expect(await pool(page)).toEqual({ on: false, target: "" });
+
+    // ③ 帰ってきたとき：書類の山
+    await page.evaluate(() => { state.expeditions = []; saveState(); });
+    await seedClearedQuests(page, ["quest_tavern_errand"]);
+    expect(await page.evaluate(() => currentStickyNote()?.id)).toBe("returned");
+    expect(await nextIds(page)).toEqual(["pile"]);
+    expect(await pool(page)).toEqual({ on: true, target: "pile" });
+
+    // ④ 最初の生き物：本 ／ 観察を1つ書いたら強調なし ／ ⑤ 名前を付けられる：本 ／ 最初の封のあと：強調なし
+    await setEntry(page, []);
+    expect(await page.evaluate(() => currentStickyNote()?.id)).toBe("firstCreature");
+    expect(await nextIds(page)).toEqual(["book"]);
+    expect(await pool(page)).toEqual({ on: true, target: "book" });
+    await setEntry(page, ["形"]);
+    expect(await nextIds(page)).toEqual([]);
+    expect(await pool(page)).toEqual({ on: false, target: "" });
+    await setEntry(page, AXES7);
+    expect(await nextIds(page)).toEqual(["book"]);
+    await setEntry(page, AXES7, true);
+    expect(await nextIds(page)).toEqual([]);
+    expect(await pool(page)).toEqual({ on: false, target: "" });
+    expect(errors.filter((x) => !/favicon/.test(x))).toEqual([]);
+  });
+
+  test("付箋を剝がすと強調も消える（画面の付箋と食い違わない）。次の物が押せないとき（本が出る前）も強調しない", async ({ page }) => {
+    const errors = await freshPage(page);
+    await interview(page);
+    expect(await nextIds(page)).toEqual(["board"]);
+    await page.locator(".sticky-note").click();
+    await page.waitForTimeout(300);
+    expect(await nextIds(page)).toEqual([]);
+    expect(await pool(page)).toEqual({ on: false, target: "" });
+    // 押せない物（本は最初の生き物に出会うまで触れない）を次にしても、強調しない
+    const r = await page.evaluate(() => {
+      const keep = ROOM_NEXT_BY_STICKY.afterInterview;
+      state.stickyDismissed = {};
+      ROOM_NEXT_BY_STICKY.afterInterview = "book"; // 出会う前の本（enabled が偽）
+      const id = roomNextObjectId();
+      ROOM_NEXT_BY_STICKY.afterInterview = keep;
+      return id;
+    });
+    expect(r).toBeNull();
+    expect(errors.filter((x) => !/favicon/.test(x))).toEqual([]);
+  });
+
+  test("約8秒押されないと、次の物の縁取りだけがゆっくり明滅する。押す・ホームを開き直す・次の物が変わると止まる", async ({ page }) => {
+    const errors = await freshPage(page);
+    await interview(page);
+    const nudging = () => page.evaluate(() => [...document.querySelectorAll("button.room-hit")].map((b) => ({ id: b.dataset.roomObject, anim: getComputedStyle(b.querySelector(".room-frame")).animationName })).filter((x) => x.anim !== "none"));
+    const cfg = await page.evaluate(() => ({ ms: ROOM_NEXT.nudgeMs, period: ROOM_NEXT.nudgePeriodMs }));
+    expect(cfg, "約8秒・約2.5秒周期").toEqual({ ms: 8000, period: 2500 });
+    await page.waitForTimeout(3000);
+    expect(await nudging(), "8秒たつまでは明滅しない").toEqual([]);
+    await page.waitForTimeout(cfg.ms - 3000 + 800);
+    expect(await nudging(), "8秒たつと次の物だけ").toEqual([{ id: "board", anim: "room-nudge" }]);
+    expect(await page.evaluate(() => getComputedStyle(document.querySelector('[data-room-object="board"] .room-frame')).animationDuration)).toBe("2.5s");
+    // 1秒ごとの描き直しがあっても、明滅は続く（描き直しで巻き戻らない）
+    await page.evaluate(() => { render(); render(); });
+    expect((await nudging()).length).toBe(1);
+    // 押して戻ると、数え直し（止まっている）
+    await page.locator('[data-room-object="board"]').click({ force: true });
+    expect(await page.evaluate(() => route)).toBe("quests");
+    await page.evaluate(() => setRoute("home"));
+    await page.waitForTimeout(300);
+    expect(await nudging(), "押したあとは止まって、数え直す").toEqual([]);
+    // 次の物が変わったら止まる（付箋を剝がす）。8秒の数え直しも、新しい物のために
+    await page.evaluate(() => { ROOM_NEXT.nudgeMs = 400; roomNextRestart(); });
+    await page.waitForTimeout(900);
+    expect(await nudging()).toEqual([{ id: "board", anim: "room-nudge" }]);
+    await page.locator(".sticky-note").click();
+    await page.waitForTimeout(300);
+    expect(await nudging()).toEqual([]);
+    expect(errors.filter((x) => !/favicon/.test(x))).toEqual([]);
+  });
+
+  test("動きを減らす設定：光だまりは寄らずに物の上で止めたまま重ねる・明滅しない・次の物は太い縁取り", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const errors = await freshPage(page);
+    await interview(page);
+    expect(await nextIds(page)).toEqual(["board"]);
+    const r = await page.evaluate(() => {
+      const p = document.querySelector(".room-pool");
+      const st = document.querySelector(".room-stage").getBoundingClientRect();
+      const pr = p.getBoundingClientRect();
+      const fr = document.querySelector('[data-room-object="board"] .room-frame').getBoundingClientRect();
+      return { dur: getComputedStyle(p).transitionDuration, on: p.classList.contains("on"),
+        dist: Math.hypot((pr.left + pr.width / 2) - (fr.left + fr.width / 2), (pr.top + pr.height / 2) - (fr.top + fr.height / 2)) / st.width * 100,
+        next: getComputedStyle(document.querySelector('[data-room-object="board"] .room-frame')).borderTopWidth,
+        other: getComputedStyle(document.querySelector('[data-room-object="shelf"] .room-frame')).borderTopWidth };
+    });
+    expect(r.dur.split(",").every((d) => d.trim() === "0s"), "寄る動きは無い").toBe(true);
+    expect(r.on).toBe(true);
+    expect(r.dist, "最初から物の上にある").toBeLessThan(0.5);
+    expect(r.next, "次の物は太い縁取り").toBe("3px");
+    expect(r.other, "ほかは淡いまま").toBe("1px");
+    // 明滅の時間がたっても動かない
+    await page.evaluate(() => { ROOM_NEXT.nudgeMs = 300; roomNextRestart(); });
+    await page.waitForTimeout(800);
+    expect(await page.evaluate(() => roomState.nudge)).toBe(true);
+    expect(await page.evaluate(() => getComputedStyle(document.querySelector('[data-room-object="board"] .room-frame')).animationName)).toBe("none");
+    expect(errors.filter((x) => !/favicon/.test(x))).toEqual([]);
+  });
+
+  test("「12通りを見る」の12枚には光だまりが無い（常設の窓だけ）", async ({ page }) => {
+    const errors = await freshPage(page);
+    await interview(page);
+    await page.locator("[data-room-dev-sheet]").click();
+    await expect(page.locator(".room-sheet .room-mini")).toHaveCount(12);
+    await expect(page.locator(".room-sheet .room-pool")).toHaveCount(0);
+    await expect(page.locator(".room-window .room-pool")).toHaveCount(1);
+    expect(errors.filter((x) => !/favicon/.test(x))).toEqual([]);
+  });
+
+  test("スマホ：次の物が画面の外なら、ホームを開いたとき見える位置まで寄る。見える物は動かさない。指で動かしたあとは寄せない", async ({ page }) => {
+    const errors = await freshPage(page);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.reload();
+    await page.waitForTimeout(300);
+    await interview(page);
+    const view = () => page.evaluate((id) => {
+      const v = document.querySelector(".room-scroll").getBoundingClientRect();
+      const f = document.querySelector(`[data-room-object="${id}"] .room-frame`).getBoundingClientRect();
+      return { sl: document.querySelector(".room-scroll").scrollLeft, inside: f.left >= v.left - 0.5 && f.right <= v.right + 0.5 };
+    }, "board");
+    // 掲示板が見えている位置（初めの位置）では、動かさない
+    const first = await view();
+    expect(first.inside).toBe(true);
+    // 右端までなぞった状態で、ホームを離れて戻る → 掲示板が見える位置まで寄る
+    await page.evaluate(() => { const e = document.querySelector(".room-scroll"); e.scrollLeft = 99999; });
+    await page.waitForTimeout(150);
+    expect((await view()).inside, "右端では掲示板は外").toBe(false);
+    await page.evaluate(() => setRoute("quests"));
+    await page.evaluate(() => setRoute("home"));
+    await page.waitForTimeout(200);
+    expect((await view()).inside, "戻ったら掲示板が見える").toBe(true);
+    // 部屋を見ている途中で次の物が変わったとき：指で動かす前なら寄る
+    await seedClearedQuests(page, ["quest_tavern_errand"]);
+    await page.evaluate(() => { document.querySelector(".room-scroll").scrollLeft = 99999; });
+    await page.waitForTimeout(150);
+    await setEntry(page, []); // 次の物＝本（左の床）
+    const bookIn = () => page.evaluate(() => {
+      const v = document.querySelector(".room-scroll").getBoundingClientRect();
+      const f = document.querySelector('[data-room-object="book"] .room-frame').getBoundingClientRect();
+      return f.left >= v.left - 0.5 && f.right <= v.right + 0.5;
+    });
+    await expect.poll(bookIn, { timeout: 4000 }).toBe(true);
+    // 指で触れたあとは、次の物が変わっても寄せない
+    await setEntry(page, ["形"]);          // 強調なし
+    await page.evaluate(() => { const e = document.querySelector(".room-scroll"); e.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true })); e.scrollLeft = 99999; });
+    await page.waitForTimeout(200);
+    expect(await bookIn(), "（右端へ動かした）本は画面の外").toBe(false);
+    await setEntry(page, AXES7);           // 次の物＝本に変わる
+    await page.waitForTimeout(1800);
+    expect(await bookIn(), "指で動かしたあとは寄せない").toBe(false);
     expect(errors.filter((x) => !/favicon/.test(x))).toEqual([]);
   });
 });
