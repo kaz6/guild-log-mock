@@ -58,7 +58,7 @@ button {
 
 .brand {
   display: flex;
-  gap: 14px;
+  gap: 12px;
   align-items: center;
   margin-bottom: 30px;
 }
@@ -78,6 +78,7 @@ button {
   margin: 0;
   font-size: 18px;
   letter-spacing: 0.04em;
+  white-space: nowrap; /* P-031：右端に記録員バッジが入っても題を折り返さない */
 }
 
 .brand p {
@@ -1270,6 +1271,11 @@ hr.soft {
     border-radius: 11px;
   }
 
+  .recorder-badge {
+    width: 36px;
+    height: 36px;
+  }
+
   .brand h1 {
     font-size: 16px;
   }
@@ -1309,33 +1315,37 @@ hr.soft {
    ★ 静かな見た目にする。数字も未読件数も光る通知も付けない（急かす表示にしない方針）。
    ★ 「光る」のはオープニング再演出のときだけで、今はどこからも .glowing を付けていない。 */
 .recorder-badge-root {
-  position: fixed;
-  left: 22px;
-  bottom: 20px;
-  z-index: 30;
+  /* 題の帯（.brand）の右端に置く。P-031：左下の浮きをやめた（本文に重なるため） */
+  position: relative;
+  margin-left: auto;
+  flex: none;
+}
+
+.recorder-badge-root[hidden] {
+  display: none;
 }
 
 .recorder-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 7px 13px;
+  display: block;
+  width: 32px;
+  height: 32px;
+  padding: 0;
   border: 1px solid var(--line);
-  border-radius: 999px;
+  border-radius: 50%;
   background: rgba(21, 16, 13, 0.9);
-  color: var(--muted);
-  font-size: 12px;
-  letter-spacing: 0.1em;
-  transition: color 0.2s ease, border-color 0.2s ease;
+  overflow: hidden;
+  transition: border-color 0.2s ease;
 }
 
 .recorder-badge:hover {
-  color: var(--text);
   border-color: rgba(255, 238, 205, 0.32);
 }
 
-.recorder-badge-mark {
-  color: var(--accent);
+.recorder-badge-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 /* 面接でバッジを渡す場面の絵（EX-162・仮）。文字の入った丸いバッジ。将来ギルドの紋に差し替える */
@@ -1367,7 +1377,6 @@ hr.soft {
 
 /* 再演出用。押せることを意識させるだけで、内容は変えない */
 .recorder-badge.glowing {
-  color: var(--text);
   border-color: var(--accent);
   animation: recorder-badge-glow 2.4s ease-in-out infinite;
 }
@@ -1387,8 +1396,9 @@ hr.soft {
 /* 押したときに出る小さな紙片。名前と就任日だけを載せる */
 .recorder-badge-card {
   position: absolute;
-  left: 0;
-  bottom: calc(100% + 10px);
+  right: 0;
+  top: calc(100% + 10px);
+  z-index: 40;
   min-width: 210px;
   padding: 14px 18px 16px;
   background: var(--paper);
@@ -1577,8 +1587,8 @@ body[data-look="paper"] .topbar h2 { color: var(--paper-ink); font-weight: 600; 
 body[data-look="paper"] .ghost-button { color: var(--paper-ink); border-color: var(--paper-soft); border-radius: 3px; }
 body[data-look="paper"] .primary-button { color: var(--paper-sheet); background: var(--paper-ink); border-radius: 3px; font-weight: 600; letter-spacing: .1em; }
 body[data-look="paper"] .secondary-button { color: var(--paper-ink); background: transparent; border: 1px solid var(--paper-soft); border-radius: 3px; }
-body[data-look="paper"] .recorder-badge { color: var(--paper-soft); background: var(--paper-sheet); border-color: var(--paper-rule); }
-body[data-look="paper"] .recorder-badge:hover { color: var(--paper-ink); border-color: var(--paper-soft); }
+body[data-look="paper"] .recorder-badge { background: var(--paper-sheet); border-color: var(--paper-rule); }
+body[data-look="paper"] .recorder-badge:hover { border-color: var(--paper-soft); }
 
 /* 報告書を読む画面（紙の1枚） */
 .paper-sheet {
