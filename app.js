@@ -3575,6 +3575,34 @@ const ROOM_FADE_DELAY_MS = 400;
 // 受付嬢の絵の位置（絵全体に対する％。試作の値＝作者が確定）。ホームを最初に開いたとき、ここが見える位置から始める（仮）
 const ROOM_RECEPTIONIST_CENTER = 54.82 + 12.06 / 2;
 
+// ── 次に押す物の目印（2026-12-03・P-032）────────────────────────────────────────────
+//   ★ 作者の方針：世界観を崩さない。押せる物はどれも**淡い縁取りだけ**（今の白い枠と名前の札。明滅しない）。
+//     **次に押すべき物にだけ**、窓からの柔らかい光だまり（木漏れ日の層と同じ色味）がゆっくり寄って重なる。
+//     次の物が nudgeMs 押されなければ、その物の縁取りがゆっくり明滅を始める（押されるか、次の物が変わったら止める）。
+//   ★ 「次」は、ホームの付箋（STICKY_NOTES）の段ごとに押す物を1つ対応させた表（ROOM_NEXT_BY_STICKY）で決める。付箋の文は変えない（台本の追補にある文）。
+//     null＝強調なし（待つ段・終わった段）。押せない物（show／enabled が偽・act なし）のときも強調しない。付箋を剝がした（done も同じ）段は強調しない＝画面の付箋と食い違わない。
+//   ★ 値は全部仮・作者未確認（相談チャットの仮決め＋大きさ・色・寄せ方は係の仮決め）。数はこの表にまとめた（あとで変えやすくする）。
+//   動きを減らす設定（prefers-reduced-motion）：光だまりは寄らずに物の上で止めたまま重ね、明滅はしない（次の物は太い縁取り）。
+const ROOM_NEXT_BY_STICKY = {
+  afterInterview: "board",   // 次：依頼掲示板で、2つの依頼を出してみましょう
+  departed: null,            // 出発しました。戻るまで、閉じていても大丈夫です（待つ段）
+  returned: "pile",          // 次：届いた報告書を読んでみましょう（書類の山＝報告書棚へ。文は「報告書」・物の名前は「書類の山」）
+  firstCreature: "book",     // 次：生態目録に、観察を書き込んでみましょう
+  canName: "book",           // 次：十分に観察できたら、名前に封をしてみましょう
+  afterSeal: null            // 最初の封のあと（付箋なし）
+};
+const ROOM_NEXT = {
+  nudgeMs: 8000,             // 次の物がこれだけ押されなければ、縁取りが明滅を始める
+  nudgePeriodMs: 2500,       // 明滅の1周期
+  poolMoveMs: 2600,          // 光だまりが寄る時間
+  poolFadeMs: 1200,          // 光だまりが現れる・消える時間
+  poolScale: 1.8,            // 光だまりの大きさ＝物の枠の何倍か
+  poolMinW: 14, poolMinH: 28, // 光だまりの最小の大きさ（絵の幅・高さに対する％）
+  poolFrom: { x: 97.5, y: 31 }, // 現れる場所＝右の壁の窓（絵の上の％）
+  poolRgb: "255, 238, 190", poolAlpha: 0.5, // 色（木漏れ日と同じ暖かい白）と濃さ
+  autoMarginPct: 2           // スマホで寄せるとき、物の左右に残す余白（絵の幅に対する％）
+};
+
 // 常設の窓。★ 外さずに使い回す（上の注）。roomState は描き直しをまたいで持つ値。
 let roomView = null;
 const roomState = {
@@ -3590,7 +3618,11 @@ const roomState = {
   devHour: null,
   devEdit: false,               // ?dev=1：パーツを置き直している間（P-019）
   devSel: null,                 // 選んでいるパーツの id
-  devDrag: null                 // 引きずっている最中の指の記録
+  devDrag: null,                // 引きずっている最中の指の記録
+  nextId: null,                 // 次に押す物の id（P-032）
+  nudge: false,                 // 次の物の縁取りが明滅している間
+  nudgeTimer: 0,
+  panArmed: false               // スマホ：次の物が画面の外なら自動で寄せてよい間（指・ホイールで動かしたら偽。ホームを開くたびに立て直す）
 };
 
 function roomSeasonNow() {
@@ -3640,6 +3672,7 @@ function buildRoomView() {
     <div class="room-viewport">
       <div class="room-scroll" tabindex="0">
         <div class="room-stage moving">${roomLayersHtml()}
+          <div class="room-pool" aria-hidden="true"></div>
           <div class="room-objects"></div>
         </div>
       </div>
@@ -3681,6 +3714,14 @@ function buildRoomView() {
   el.querySelector(".room-scroll").addEventListener("scroll", (e) => {
     if (!roomState.restoring) roomState.scrollLeft = e.currentTarget.scrollLeft;
   });
+  // 指・ホイール・キーで動かしたら、次の物への自動の寄せはそれ以上しない（P-032）。★ scroll では判定しない（自分で寄せた動きも scroll で届くため）
+  for (const ev of ["pointerdown", "touchstart", "wheel", "keydown"]) el.querySelector(".room-scroll").addEventListener(ev, () => { roomState.panArmed = false; }, { passive: true });
+  // 次の物の目印の数（P-032。ROOM_NEXT の表から）
+  el.style.setProperty("--pool-move", `${ROOM_NEXT.poolMoveMs}ms`);
+  el.style.setProperty("--pool-fade", `${ROOM_NEXT.poolFadeMs}ms`);
+  el.style.setProperty("--pool-rgb", ROOM_NEXT.poolRgb);
+  el.style.setProperty("--pool-a", String(ROOM_NEXT.poolAlpha));
+  el.style.setProperty("--nudge-ms", `${ROOM_NEXT.nudgePeriodMs}ms`);
   if (DEV_MODE) {
     el.querySelectorAll("[data-room-dev-season]").forEach((b) => b.addEventListener("click", () => {
       roomState.devSeason = b.dataset.roomDevSeason === "auto" ? null : b.dataset.roomDevSeason;
@@ -3954,6 +3995,90 @@ function updateRoomObjects() {
   const note = el.querySelector(".room-notice");
   if (note.textContent !== roomNotice) note.textContent = roomNotice;
   note.hidden = !roomNotice;
+  syncRoomNext(); // 物の枠を作り直したあとでも、次の物の目印を付け直す（P-032）
+}
+
+// ── 次に押す物の目印（P-032）──────────────────────────────────────────────────────
+// 次に押す物の id。付箋（STICKY_NOTES）の今の段から表（ROOM_NEXT_BY_STICKY）で引く。★ 画面の付箋と同じ段（剝がした・やり終えた段は null）
+function roomNextObjectId() {
+  const note = currentStickyNote();
+  const id = note ? (ROOM_NEXT_BY_STICKY[note.id] ?? null) : null;
+  const o = id && ROOM_OBJECTS.find((x) => x.id === id);
+  if (!o || (o.show && !o.show()) || !o.act || (o.enabled && !o.enabled())) return null; // 押せる物だけ
+  return id;
+}
+// 明滅までの数え直し（次の物が変わったとき・押したとき・ホームを開いたとき）。★ 時間は描き直しの回数に頼らない（遠征が無いと描き直しは60秒ごと）
+function roomNextRestart() {
+  clearTimeout(roomState.nudgeTimer);
+  roomState.nudge = false;
+  if (!roomState.nextId) return;
+  roomState.nudgeTimer = setTimeout(() => {
+    roomState.nudge = true;
+    if (roomView?.isConnected) applyRoomNextClasses();
+  }, ROOM_NEXT.nudgeMs);
+}
+function applyRoomNextClasses() {
+  if (!roomView) return;
+  for (const n of roomView.querySelectorAll(".room-hit")) {
+    const isNext = n.dataset.roomObject === roomState.nextId;
+    n.classList.toggle("next", isNext);
+    n.classList.toggle("nudge", isNext && roomState.nudge);
+  }
+}
+// 光だまり：次の物の真ん中に、ゆっくり寄って重なる。次の物が無いときは消える。最初は右の壁の窓から現れる
+function paintRoomPool() {
+  const pool = roomView?.querySelector(".room-pool");
+  if (!pool) return;
+  const found = roomState.nextId && ROOM_OBJECTS.find((x) => x.id === roomState.nextId);
+  if (!found) { pool.classList.remove("on"); pool.dataset.target = ""; return; }
+  const o = roomObjectBox(found);
+  const N = ROOM_NEXT;
+  const put = (cx, cy) => {
+    pool.style.left = `${+cx.toFixed(2)}%`;
+    pool.style.top = `${+cy.toFixed(2)}%`;
+    pool.style.width = `${+Math.max(o.w * N.poolScale, N.poolMinW).toFixed(2)}%`;
+    pool.style.height = `${+Math.max(o.h * N.poolScale, N.poolMinH).toFixed(2)}%`;
+  };
+  if (!pool.classList.contains("on") && !prefersReducedMotion()) { // 現れるとき：窓の位置に置いてから、物へ寄る
+    pool.style.transition = "none";
+    put(N.poolFrom.x, N.poolFrom.y);
+    void pool.offsetWidth;
+    pool.style.transition = "";
+  }
+  put(o.x + o.w / 2, o.y + o.h / 2);
+  pool.classList.add("on");
+  pool.dataset.target = roomState.nextId;
+}
+// スマホ：次の物が画面の外なら、見える位置まで寄せる（最小限）。指・ホイールで動かしたあとは寄せない（panArmed）
+function roomPanToNext(smooth) {
+  const found = roomState.nextId && ROOM_OBJECTS.find((x) => x.id === roomState.nextId);
+  if (!found || !roomView) return;
+  const scroller = roomView.querySelector(".room-scroll");
+  const stageW = roomView.querySelector(".room-stage").offsetWidth;
+  const view = scroller.clientWidth;
+  if (stageW <= view + 1) return; // 全体が入っている（横長の画面）
+  const o = roomObjectBox(found);
+  const m = stageW * ROOM_NEXT.autoMarginPct / 100;
+  const l = stageW * o.x / 100 - m;
+  const r = stageW * (o.x + o.w) / 100 + m;
+  let t = scroller.scrollLeft;
+  if (r - l >= view) t = (l + r) / 2 - view / 2;
+  else if (l < t) t = l;
+  else if (r > t + view) t = r - view;
+  t = Math.min(Math.max(0, t), stageW - view);
+  if (Math.abs(t - scroller.scrollLeft) < 1) return;
+  roomState.scrollLeft = t;
+  scroller.scrollTo({ left: t, behavior: smooth && !prefersReducedMotion() ? "smooth" : "auto" });
+}
+function syncRoomNext() {
+  if (!roomView) return;
+  const id = roomNextObjectId();
+  const changed = id !== roomState.nextId;
+  roomState.nextId = id;
+  if (changed) roomNextRestart();
+  applyRoomNextClasses();
+  paintRoomPool();
+  if (changed && id && roomState.panArmed) roomPanToNext(true); // ホームを見ている途中で次の物が変わったとき（指で動かす前だけ）
 }
 
 // 押せる枠の位置。★ パーツ（ROOM_PARTS）と同じ id の物は、パーツの今の絵の位置から決める（P-018。?dev=1 で置き直したときも枠が付いてくる）
@@ -3998,6 +4123,7 @@ function tapRoomMenuItem(id) {
 function tapRoomObject(id) {
   if (DEV_MODE && roomState.devEdit) return; // 置き直している間は、押せる枠の働き（吹き出し・画面の移動）を止める（P-019）
   const o = ROOM_OBJECTS.find((x) => x.id === id);
+  if (id === roomState.nextId) { roomNextRestart(); applyRoomNextClasses(); } // 押したら明滅を止めて、数え直す（P-032）
   if (o?.act && (!o.enabled || o.enabled())) o.act();
 }
 
@@ -4033,8 +4159,11 @@ function setHomeHtml(html) {
   }
   if (slot) slot.replaceWith(roomView);
   app.replaceChildren(tpl.content);
+  roomState.panArmed = false; // 窓の位置を戻すまでは寄せない（P-032）
   syncRoomView();
   updateRoomObjects();
+  roomNextRestart(); // ホームを開いたので、明滅までを数え直す（P-032）
+  applyRoomNextClasses();
   const scroller = roomView.querySelector(".room-scroll");
   roomState.restoring = true;
   if (roomState.scrollLeft === null) {
@@ -4044,6 +4173,8 @@ function setHomeHtml(html) {
   }
   scroller.scrollLeft = roomState.scrollLeft;
   roomState.restoring = false;
+  roomPanToNext(false); // 次の物が画面の外なら、見える位置まで寄せる（スマホ・ホームを開いたとき1回）。P-032
+  roomState.panArmed = true;
   setRoomParticleDelays(roomView);
   const uk = roomView.querySelector(".room-uk");
   const now = performance.now();
