@@ -5,10 +5,8 @@
 const { test, expect } = require("@playwright/test");
 const { freshPage, interview } = require("../helpers/app");
 
-const navShown = (page) => page.evaluate(() => {
-  const b = document.querySelector('.nav-button[data-route="ecology"]');
-  return Boolean(b && b.offsetParent !== null);
-});
+// 2026-12-03・P-034：上のボタンをやめた。「目録が開いているか」は、本の枠（ROOM_OBJECTS の book）が見ているのと同じ条件で見る
+const navShown = (page) => page.evaluate(() => isEcologyBookShown());
 const grassPages = (page) => page.evaluate(() => Object.values(state.ecologyRecord).filter((e) => e.target === "名前の無い草"));
 // エルネの感謝を封のあとに読む（固有依頼の報告書は作ってある体で、連鎖の記録だけ立てる）
 const readElneThanks = (page) => page.evaluate(() => {

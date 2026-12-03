@@ -52,9 +52,9 @@ for (const name of SAVES) {
       await expect(page.locator(".paper-sub").first(), `報告書 ${id} が開けない`).toBeVisible();
     }
 
-    // 生態目録を隠さない（ナビから開け、名前の封をした記録はそのまま）
+    // 生態目録を隠さない（ホームの本から開け、名前の封をした記録はそのまま）。2026-12-03・P-034：上のボタンをやめたので、本の枠で見る
     await page.evaluate(() => setRoute("home"));
-    await expect(page.locator('[data-route="ecology"]').first()).toBeVisible();
+    await expect(page.locator('button[data-room-object="book"]')).toHaveCount(1);
     await page.evaluate(() => setRoute("ecology"));
     await page.waitForTimeout(200);
     const named = await page.evaluate(() => Object.values(state.ecologyRecord ?? {}).filter((e) => e.nameConfirmedAt).map((e) => e.name));

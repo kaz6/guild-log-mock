@@ -959,7 +959,6 @@ const screenBodyEl = document.getElementById("screenBody");
 function screenOverlayOpen() { return OVERLAY_ROUTES.includes(route); }
 function screenHost() { return screenOverlayOpen() ? screenBodyEl : app; }
 const viewTitle = document.getElementById("viewTitle");
-const navButtons = [...document.querySelectorAll(".nav-button")];
 const resetButton = document.getElementById("resetButton");
 // 記録員バッジ（2026-08-09・EX-065）。画面の隅に常時出る世界観内UI。
 const recorderBadgeRoot = document.getElementById("recorderBadgeRoot");
@@ -2694,9 +2693,6 @@ function render() {
   if (route !== "report") stampedNowReportId = null; // 判子の直後の表示も、画面を離れたら捨てる
   if (route !== "home" && !screenOverlayOpen()) roomState.fadeArmed = true; // ホームを離れたら、次に開くとき受付嬢をフェードで出す（P-015）。重ね窓（P-033）のあいだは部屋が残るので離れていない
 
-  navButtons.forEach((button) => button.classList.toggle("active", button.dataset.route === route));
-  navButtons.forEach((button) => { if (button.dataset.route === "ecology") button.hidden = !isEcologyBookShown(); }); // EX-163 段階3
-
   const titles = {
     home: "ギルド",
     quests: "依頼掲示板",
@@ -2808,7 +2804,6 @@ function interviewPortraitHtml() {
 
 function renderInterview() {
   viewTitle.textContent = "ギルド受付・面接";
-  navButtons.forEach((button) => button.classList.remove("active"));
 
   const receptionCard = (body) => `
     <section class="card">
@@ -11247,10 +11242,6 @@ function generateReportBody(expedition) {
     createdAt: new Date().toISOString()
   }, quest, party, rng);
 }
-
-navButtons.forEach((button) => {
-  button.addEventListener("click", () => setRoute(button.dataset.route));
-});
 
 if (recorderBadge) recorderBadge.addEventListener("click", toggleRecorderBadge);
 
