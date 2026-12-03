@@ -53,6 +53,14 @@
       </header>
 
       <section id="app" class="content" aria-live="polite"></section>
+
+      <!-- 重ね窓（2026-12-03・P-033）。ホーム以外の画面を、部屋の絵の上に重ねて開く。★ #app の外に置く（ホームは1秒ごとに描き直されるため）。閉じる＝setRoute("home")。 -->
+      <div id="screenOverlay" class="screen-overlay" hidden>
+        <div class="screen-window" role="dialog" aria-label="画面">
+          <button id="screenClose" class="screen-close" type="button" aria-label="閉じる">×</button>
+          <div id="screenBody" class="screen-body content" aria-live="polite"></div>
+        </div>
+      </div>
     </main>
   </div>
 

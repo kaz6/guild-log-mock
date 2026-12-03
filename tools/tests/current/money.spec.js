@@ -279,7 +279,7 @@ test.describe("在庫", () => {
         // ★ 出してよい数字は「スロットN」と棚の残り「×N」だけ（どちらも金額ではない）
         withPrice: nodes.map((n) => n.innerText.replace(/スロット\d/g, "").replace(/×\d+/g, "")).filter((t) => /\d/.test(t)),
         dataPrice: document.querySelectorAll("[data-price]").length,
-        wallet: document.querySelectorAll("#app .wallet-card, #app [data-money]").length
+        wallet: document.querySelectorAll("#app .wallet-card, #app [data-money], #screenBody .wallet-card, #screenBody [data-money]").length
       };
     });
     expect(got.count, "支給品の欄が見つからない（画面の形が変わったなら、ここを直す）").toBeGreaterThan(0);

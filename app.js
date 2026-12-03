@@ -947,6 +947,17 @@ function formatQuestDuration(quest) {
 }
 
 const app = document.getElementById("app");
+// ── 重ね窓（2026-12-03・P-033。★ 窓の大きさ・閉じ方・出し方は仮＝作者未確認）──────────────────────────
+//   部屋の絵がメイン画面。ホーム以外の画面（掲示板・名簿・報告メモ・生態目録・帳簿・報告書・帰還報告）は、部屋の上に重ねる窓の中に描く。
+//   ★ 窓（#screenOverlay／#screenBody）は #app の外に置く。ホームは1秒ごとに描き直され、#app の中の roomView 以外は外されるため。
+//   ★ 各画面の描画は `screenHost()` に書く（窓が開いていれば #screenBody・開いていなければ #app）。画面の中身・route・setRoute の使い方は変えない。
+//   ★ 窓が開いているあいだ、下のホームは部屋だけを残す（renderHome の先頭）。ホームの下の札・カード類を二重に持たない。閉じるとホームの全体が戻る。
+//   閉じる：右上の × ／ 窓の外（暗い所）／ Esc。どれも setRoute("home")。
+const OVERLAY_ROUTES = ["quests", "adventurers", "observations", "ecology", "ledger", "report", "result"];
+const screenOverlayEl = document.getElementById("screenOverlay");
+const screenBodyEl = document.getElementById("screenBody");
+function screenOverlayOpen() { return OVERLAY_ROUTES.includes(route); }
+function screenHost() { return screenOverlayOpen() ? screenBodyEl : app; }
 const viewTitle = document.getElementById("viewTitle");
 const navButtons = [...document.querySelectorAll(".nav-button")];
 const resetButton = document.getElementById("resetButton");
@@ -1891,6 +1902,7 @@ function setRoute(nextRoute) {
   // ★ 画面を移ったら一番上から見せる（2026-10-23・作者の指摘）。前の画面のスクロール位置が残ると、
   //   移った先の頭が見えず、毎回上へ戻す手間がかかっていた。
   window.scrollTo(0, 0);
+  screenBodyEl.scrollTop = 0; // 重ね窓の中も一番上から（P-033）
 }
 
 // 呼び名＝あだ名（プレイヤーが付けたもの）→ 呼び名（データの callName。本名が長い人だけ・5文字以内）→ 本名。
@@ -2680,7 +2692,7 @@ function render() {
   document.body.dataset.look = PAPER_LOOK_ROUTES.includes(route) ? "paper" : "";
   if (route !== "report") resetReportTyping(); // 報告書を離れたら文字送りの進みを捨てる（開き直したら最初から）
   if (route !== "report") stampedNowReportId = null; // 判子の直後の表示も、画面を離れたら捨てる
-  if (route !== "home") roomState.fadeArmed = true; // ホームを離れたら、次に開くとき受付嬢をフェードで出す（P-015）
+  if (route !== "home" && !screenOverlayOpen()) roomState.fadeArmed = true; // ホームを離れたら、次に開くとき受付嬢をフェードで出す（P-015）。重ね窓（P-033）のあいだは部屋が残るので離れていない
 
   navButtons.forEach((button) => button.classList.toggle("active", button.dataset.route === route));
   navButtons.forEach((button) => { if (button.dataset.route === "ecology") button.hidden = !isEcologyBookShown(); }); // EX-163 段階3
@@ -2697,7 +2709,8 @@ function render() {
   };
   viewTitle.textContent = titles[route] ?? "ギルド";
 
-  if (route === "home") renderHome();
+  syncScreenOverlay(); // 重ね窓を開ける・閉じる（P-033）。画面の描画より前に
+  if (route === "home" || screenOverlayOpen()) renderHome(); // 窓が開いているときは部屋だけ（renderHome の先頭）
   if (route === "quests") renderQuests();
   if (route === "adventurers") renderAdventurers();
   if (route === "observations") renderObservations();
@@ -2706,6 +2719,31 @@ function render() {
   if (route === "report") renderReportDetail(state.activeReportId);
   if (route === "result") renderResult(nextResultReportId());
 }
+
+// 重ね窓の開け閉め（P-033）。★ 窓の位置：PC は左の帯の右（本文の側）、スマホは上の帯の下。帯（題・記録員の印・メニュー）は窓に隠さない。
+function syncScreenOverlay() {
+  const open = screenOverlayOpen();
+  document.body.classList.toggle("screen-open", open);
+  if (screenOverlayEl.hidden === open) screenOverlayEl.hidden = !open;
+  if (!open) {
+    if (screenBodyEl.firstChild) screenBodyEl.replaceChildren(); // 閉じたら中身を捨てる（ホームと二重に持たない）
+    return;
+  }
+  const side = document.querySelector(".sidebar")?.getBoundingClientRect();
+  if (side) {
+    const stacked = window.matchMedia("(max-width: 980px)").matches;
+    screenOverlayEl.style.setProperty("--ov-top", `${stacked ? Math.round(side.bottom) : 0}px`);
+    screenOverlayEl.style.setProperty("--ov-left", `${stacked ? 0 : Math.round(side.right)}px`);
+  }
+}
+document.getElementById("screenClose")?.addEventListener("click", () => setRoute("home"));
+screenOverlayEl?.addEventListener("click", (event) => { if (event.target === screenOverlayEl) setRoute("home"); }); // 窓の外（暗い所）
+document.addEventListener("keydown", (event) => {
+  if (event.key !== "Escape" || !screenOverlayOpen()) return;
+  if (document.querySelector(".ecology-record-overlay.open")) return; // 生態目録の編集ドロワーが先に閉じる
+  setRoute("home");
+});
+window.addEventListener("resize", () => { if (screenOverlayOpen()) syncScreenOverlay(); });
 
 // ★ 面接の段・ページが進んだら、会話の窓が見える位置まで動かす（2026-10-23・作者の指摘）。
 //   1秒ごとの描き直しでは動かさない（段とページが変わったときだけ）。最初の描画でも動かさない。
@@ -4137,7 +4175,7 @@ function showRoomNotice(text) {
 //   揺れの位相・なぞった位置を戻して、受付嬢をフェードで出す。
 function setHomeHtml(html) {
   if (!roomView) roomView = buildRoomView();
-  roomElsieStartPending(); // 出発・帰還のあとの動き（P-030）。静かな姿を描く前に決めておく
+  if (route === "home") roomElsieStartPending(); // 出発・帰還のあとの動き（P-030）。静かな姿を描く前に決めておく。★ 重ね窓が開いているあいだ（P-033）は始めない（窓の下で終わってしまう）。ホームに戻ったとき始まる
   const tpl = document.createElement("template");
   tpl.innerHTML = html;
   const slot = [...tpl.content.childNodes].find((n) => n.id === "roomSlot");
@@ -4248,6 +4286,8 @@ function openReportShelf() {
 }
 
 function renderHome() {
+  // 重ね窓（P-033）が開いているあいだは、部屋だけを残す（窓の下に札やカードを二重に持たない）。閉じると下の全体が戻る
+  if (route !== "home") { setHomeHtml(`<div id="roomSlot"></div>`); return; }
   const unopened = state.reports.filter((report) => !report.opened);
   const latestReports = state.reports.slice(0, 3);
   const expeditions = getExpeditions();
@@ -4715,7 +4755,7 @@ function renderQuests() {
   // ★ 緊急依頼も同じ規則で下ろす（2026-09-20・EX-138）。出ている間は掲示板に残さない。
   if (urgentQuest && !isQuestOnExpedition(urgentQuest.id) && !chainSlotBusy()) boardQuests.unshift(urgentQuest);
 
-  app.innerHTML = `
+  screenHost().innerHTML = `
     <div class="weather-bar">
       <span class="weather-bar-icon">${cond.timeIcon}</span>
       <span class="weather-bar-text">${cond.timeOfDay ? `時間帯：${cond.timeOfDay} / ` : ""}天気：${cond.weather}</span>
@@ -4992,7 +5032,7 @@ function renderAdventurers() {
   const selected = editingAdventurerId ? getAdventurer(editingAdventurerId) : state.adventurers[0];
   if (!editingAdventurerId) editingAdventurerId = selected?.id;
 
-  app.innerHTML = `
+  screenHost().innerHTML = `
     <div class="grid-2">
       <section class="card">
         <div class="card-body">
@@ -5260,7 +5300,7 @@ function adventurerEditorHtml(adventurer) {
 
 function renderObservations() {
   const memos = state.reportMemos ?? [];
-  app.innerHTML = `
+  screenHost().innerHTML = `
     <section class="card">
       <div class="card-body">
         <div class="card-title">
@@ -5508,7 +5548,7 @@ function ecologyRecordTestimonies(entry) {
 
 function renderEcologyRecord() {
   const entries = ecologyRecordEntries();
-  app.innerHTML = `
+  screenHost().innerHTML = `
     <section class="card">
       <div class="card-body">
         <div class="card-title">
@@ -5925,7 +5965,7 @@ function renderReportDetail(reportId) {
     [quest?.category === "生活" ? "作業結果" : "結果", report.result]
   ];
 
-  app.innerHTML = `
+  screenHost().innerHTML = `
     <section class="paper-sheet" data-report-id="${escapeHtml(report.id)}">
       <div class="paper-docno"><span>遠征報告書　開封済み</span><span>${todayLabelText()}</span></div>
       <h3 class="paper-title">${escapeHtml(report.title ?? quest?.title ?? "報告書")}</h3>
@@ -5987,7 +6027,7 @@ function paperSignboardHtml() {
 
 // 帳簿（EX-161 段階2）。★ ホームから外した計器（所持金・持ち物・在席）の置き場。未読件数は出さない。
 function renderLedger() {
-  app.innerHTML = `
+  screenHost().innerHTML = `
     ${paperMetersHtml()}
     ${walletCardHtml()}
     <div class="button-row" style="margin-top: 14px;">
@@ -6068,7 +6108,7 @@ function stepReportTyping() {
   const st = reportTyping;
   if (st.done || route !== "report" || st.id !== state.activeReportId) return; // 画面を離れたら止める
   const report = state.reports.find((r) => r.id === st.id);
-  const lineEls = app.querySelectorAll(".paper-lines .log-line");
+  const lineEls = screenBodyEl.querySelectorAll(".paper-lines .log-line");
   if (!report || lineEls.length !== report.logs.length) { finishReportTyping(); return; }
   const entry = report.logs[st.line];
   const total = Array.from(entry.text).length;
@@ -6097,7 +6137,7 @@ function finishReportTyping() {
   clearTimeout(st.timer);
   st.done = true;
   const report = state.reports.find((r) => r.id === st.id);
-  const lineEls = app.querySelectorAll(".paper-lines .log-line");
+  const lineEls = screenBodyEl.querySelectorAll(".paper-lines .log-line");
   if (report && lineEls.length === report.logs.length) {
     report.logs.forEach((entry, i) => paintReportLine(lineEls[i], entry, Array.from(entry.text).length, false));
   }
@@ -6110,7 +6150,7 @@ function finishReportTyping() {
 function bindReportTypingSkip() {
   if (reportTypingSkipBound) return;
   reportTypingSkipBound = true;
-  app.addEventListener("click", (event) => {
+  screenBodyEl.addEventListener("click", (event) => {
     if (route !== "report" || reportTyping.done) return;
     if (event.target.closest("button, a")) return;
     finishReportTyping();
@@ -6132,7 +6172,7 @@ function renderResult(reportId) {
   const growth = report.growth;
   const growthAdv = growth ? getAdventurer(growth.advId) : null;
 
-  app.innerHTML = `
+  screenHost().innerHTML = `
     <section class="card">
       <div class="card-body">
         <div class="card-title">
