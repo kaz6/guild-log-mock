@@ -6,7 +6,7 @@ const { freshPage, interview, departQuest, waitForReturn } = require("../helpers
 async function openReportAndStamp(page, id) {
   await page.evaluate((rid) => { state.activeReportId = rid; setRoute("report"); }, id);
   await page.waitForTimeout(300);
-  await page.locator("#app, .paper-sheet").first().click({ position: { x: 5, y: 5 } }).catch(() => {}); // 文字送りを飛ばす
+  await page.locator("#screenBody, .paper-sheet").first().click({ position: { x: 5, y: 5 } }).catch(() => {}); // 文字送りを飛ばす
   await page.waitForFunction(() => { const b = document.getElementById("reportStampBtn"); return b && !b.disabled; });
   await page.locator("#reportStampBtn").click();
   await page.waitForTimeout(300);
