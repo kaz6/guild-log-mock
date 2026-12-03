@@ -132,6 +132,26 @@ test.describe("重ね窓（P-033）", () => {
     expect(errors).toEqual([]);
   });
 
+  test("窓を閉じて部屋に戻ると、受付嬢はまたフェードで出る（P-015「ホームを開いたとき1回」）。なぞった位置は戻らず残る", async ({ page }) => {
+    const errors = await freshPage(page);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.reload();
+    await page.waitForTimeout(300);
+    await interview(page);
+    await page.waitForTimeout(2300); // 最初のフェードが終わるまで
+    await page.evaluate(() => { document.querySelector(".room-scroll").scrollLeft = 120; });
+    await page.waitForTimeout(150);
+    await page.evaluate(() => setRoute("quests"));
+    await page.waitForTimeout(2300);
+    await page.evaluate(() => setRoute("home"));
+    const back = await page.evaluate(() => ({ left: document.querySelector(".room-scroll").scrollLeft, cls: document.querySelector(".room-uk").className, uk: Number(getComputedStyle(document.querySelector(".room-uk")).opacity) }));
+    expect(back.left, "なぞった位置は残る").toBe(120);
+    expect(back.cls).toContain("fade");
+    expect(back.uk, "出し直しの始まり").toBeLessThan(1);
+    await expect.poll(() => page.evaluate(() => getComputedStyle(document.querySelector(".room-uk")).opacity)).toBe("1");
+    expect(errors).toEqual([]);
+  });
+
   test("スマホの幅：記録員の印を押すと、紙片は窓より手前に開く（窓が開いていても読める）", async ({ page }) => {
     await page.setViewportSize({ width: 800, height: 844 }); // 帯が1段で低い幅（紙片が窓の頭へはみ出しやすい）
     const errors = await freshPage(page);

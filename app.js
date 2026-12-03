@@ -4114,9 +4114,19 @@ function roomPanToNext(smooth) {
   scroller.scrollTo({ left: t, behavior: smooth && !prefersReducedMotion() ? "smooth" : "auto" });
 }
 // 重ね窓を閉じて部屋に戻ったとき（P-033）。部屋は外れずに残っているので、ホームを開き直したときの扱い（setHomeHtml の付け直しの側）を
-// ここで当てる：明滅までを数え直し、スマホで次の物が画面の外なら寄せる（P-032）。受付嬢のフェードは繰り返さない（部屋は消えていない）。
+// ここで当てる：受付嬢をフェードで出し直し（P-015。ホームを開き直したとき1回）、明滅までを数え直し、スマホで次の物が画面の外なら寄せる（P-032）。
+// なぞった位置・揺れの位相は部屋が残っているのでそのまま。
 function roomReturnedFromWindow() {
   if (!roomView?.isConnected) return;
+  const uk = roomView.querySelector(".room-uk");
+  if (uk) {
+    roomState.fadeArmed = false;
+    roomState.fadeStart = performance.now();
+    uk.className = "room-uk"; // 同じ class のままだとアニメーションが始まり直さない
+    void uk.offsetWidth;
+    uk.className = "room-uk fade";
+    uk.style.animationDelay = `${(ROOM_FADE_DELAY_MS / 1000).toFixed(3)}s`;
+  }
   roomNextRestart();
   applyRoomNextClasses();
   roomState.panArmed = false;
