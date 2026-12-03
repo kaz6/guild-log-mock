@@ -528,6 +528,8 @@ test.describe("ホームの背景（絵の層・P-015）", () => {
     await page.reload();
     await page.waitForTimeout(300);
     await interview(page);
+    // ★ 季節を夏に決める（2026-12-03・P-030）。冬（12〜2月）は木漏れ日の層が無く、端末の日付が冬だと揺れを探す下の行で落ちた（日付で赤くなる試験だった）
+    await page.evaluate(() => { roomState.devSeason = "summer"; syncRoomView(); });
     await page.evaluate(() => { document.querySelector(".room-window").__mark = "same"; });
     await page.waitForTimeout(2200); // フェードが終わるまで
     expect(await page.locator(".room-uk").getAttribute("class")).toContain("fade");
@@ -1091,6 +1093,155 @@ test.describe("?dev=1「12通りを見る」（P-022）", () => {
     await page.locator("[data-room-sheet-close]").click();
     await page.locator('[data-room-object="board"]').click({ force: true });
     expect(await page.evaluate(() => route), "閉じたあとは枠が働く").toBe("quests");
+    expect(errors.filter((x) => !/favicon/.test(x))).toEqual([]);
+  });
+});
+
+// ── ホームのエルシー（出し分けと動き）・2026-12-03・P-030 ──────────────────────────────
+//   ギルドにいれば寝姿／出発前に走る→お座り→消える／置いていかれてため息→寝姿／帰還で出迎え→後ろ姿で寝床へ→寝姿／動きを減らす設定では最後の姿だけ。
+//   ★ 時間・縮尺・道すじ・影の値は仮・作者未確認（表は ROOM_ELSIE_POSES・ROOM_ELSIE）。試験は絵の名前（data-pose）と出ているかを見る。
+test.describe("ホームのエルシー（P-030）", () => {
+  // 今出ているエルシーの姿（寝床の後ろ・前の枠のうち出ているもの）。無ければ null
+  const pose = (page) => page.evaluate(() => {
+    const on = [...document.querySelectorAll(".room-window .room-elsie")].filter((n) => !n.hidden);
+    return on.length === 0 ? null : { pose: on[0].dataset.pose, n: on.length, src: on[0].querySelector("img").getAttribute("src"), op: Number(on[0].style.opacity) };
+  });
+  // 遠征を出す（paty＝一行）。報告書は作らない
+  const depart = (page, party) => page.evaluate((party) => {
+    state.expeditions = []; state.money = 9999;
+    state.adventurers.forEach((a) => { a.status = "待機中"; a.injury = null; });
+    saveState();
+    selectQuest("quest_herb"); selectedAdventurerIds = party; selectedSharedItems = []; selectedObsHolders = [];
+    startExpedition();
+    return state.expeditions.length;
+  }, party);
+  // 出た姿を、終わるまでの間ずっと拾う（絵の名前の並び）
+  const watch = (page, ms) => page.evaluate((ms) => new Promise((resolve) => {
+    const seen = [];
+    const t0 = performance.now();
+    const f = () => {
+      const on = [...document.querySelectorAll(".room-window .room-elsie")].filter((n) => !n.hidden);
+      const p = on[0]?.dataset.pose ?? "-";
+      if (seen[seen.length - 1] !== p) seen.push(p);
+      if (performance.now() - t0 < ms) requestAnimationFrame(f); else resolve(seen);
+    };
+    f();
+  }), ms);
+
+  test("ギルドにいるあいだは寝床の上で寝ている。遠征に出ているあいだは寝床だけ（エルシーが居ない）", async ({ page }) => {
+    const errors = await freshPage(page);
+    await interview(page);
+    const p = await pose(page);
+    expect(p?.pose).toBe("sleep");
+    expect(p.src).toBe("assets/home/elsie/sleep.png");
+    expect(p.n, "寝床の後ろ・前の枠のうち出ているのは1つだけ").toBe(1);
+    // 寝姿は寝床の上（絵の上の％で、寝床の幅の中・寝床の下端より上）
+    const geo = await page.evaluate(() => {
+      const st = document.querySelector(".room-stage").getBoundingClientRect();
+      const e = document.querySelector('.room-elsie:not([hidden]) img').getBoundingClientRect();
+      const b = document.querySelector('.room-part[data-part="elsie"] img').getBoundingClientRect();
+      return { ex: (e.left + e.width / 2 - st.left) / st.width * 100, bx: (b.left + b.width / 2 - st.left) / st.width * 100, eb: e.bottom, bb: b.bottom, et: e.top, bt: b.top, ew: e.width, bw: b.width };
+    });
+    expect(Math.abs(geo.ex - geo.bx), "寝床の真ん中").toBeLessThan(0.3);
+    expect(geo.eb, "寝姿の足元は寝床の下端より上").toBeLessThan(geo.bb);
+    expect(geo.et, "寝姿の上端は寝床の上端より下（寝床の中に収まる）").toBeGreaterThan(geo.bt);
+    expect(geo.ew, "寝姿は寝床より小さい").toBeLessThan(geo.bw);
+    // 遠征に出ている（エルシーが待機中でない）あいだは出ない
+    await page.evaluate(() => { getAdventurer("adv_elsie").status = "遠征中"; syncRoomView(); });
+    expect(await pose(page)).toBeNull();
+    await page.evaluate(() => { getAdventurer("adv_elsie").status = "待機中"; syncRoomView(); });
+    expect((await pose(page))?.pose).toBe("sleep");
+    expect(errors.filter((x) => !/favicon/.test(x))).toEqual([]);
+  });
+
+  test("エルシーを入れて出発すると、走る（2枚が交互）→お座り→薄れて消える。そのあとホームにはいない", async ({ page }) => {
+    const errors = await freshPage(page);
+    await interview(page);
+    expect(await depart(page, ["adv_elsie", "adv_mina"])).toBe(1);
+    const seen = await watch(page, 5600);
+    expect(seen[0], "出発の直後から走っている（寝姿は出ない）").toMatch(/^run-[ab]$/);
+    expect(seen.filter((x) => x === "sleep"), "寝姿は一度も出ない").toHaveLength(0);
+    expect(seen).toContain("run-a");
+    expect(seen).toContain("run-b");
+    expect(seen.indexOf("sit"), "走ったあとにお座り").toBeGreaterThan(seen.lastIndexOf("run-b"));
+    expect(seen[seen.length - 1], "最後はホームにいない").toBe("-");
+    expect(seen.length, "走る2枚は何度も入れ替わる（約140ミリ秒ごと）").toBeGreaterThan(20);
+    expect(await page.evaluate(() => roomElsie.scene)).toBeNull();
+    expect(errors.filter((x) => !/favicon/.test(x))).toEqual([]);
+  });
+
+  test("エルシーを入れずに出発すると、置いていかれてため息→寝姿。エルシーが別の遠征に出ていれば何も出ない", async ({ page }) => {
+    const errors = await freshPage(page);
+    await interview(page);
+    expect(await depart(page, ["adv_mina"])).toBe(1);
+    const seen = await watch(page, 4800);
+    expect(seen).toEqual(["sigh", "sleep"]);
+    // エルシーが（先に出た）別の遠征に出ているときは、ため息は出ない
+    await page.evaluate(() => { state.expeditions = []; state.adventurers.forEach((a) => { a.status = "待機中"; }); getAdventurer("adv_elsie").status = "遠征中"; });
+    await page.evaluate(() => { selectQuest("quest_herb"); selectedAdventurerIds = ["adv_mina"]; selectedSharedItems = []; selectedObsHolders = []; startExpedition(); });
+    expect(await watch(page, 800)).toEqual(["-"]);
+    expect(errors.filter((x) => !/favicon/.test(x))).toEqual([]);
+  });
+
+  test("帰還の報告を初めて読んでホームに戻ると、出迎え→後ろ姿で寝床へ→寝姿。読んだ報告を読み直しても出迎えない", async ({ page }) => {
+    const errors = await freshPage(page);
+    await interview(page);
+    await depart(page, ["adv_mina"]);
+    await page.waitForTimeout(4300); // ため息が終わるまで
+    const id = await page.evaluate(() => { const e = state.expeditions[0]; e.startTime = Date.now() - e.durationMs - 1000; checkExpeditionCompletion(); return state.reports[0].id; });
+    expect(await page.evaluate(() => getAdventurer("adv_elsie").status)).toBe("待機中");
+    await page.evaluate((id) => openReport(id), id);
+    expect(await page.evaluate(() => route)).toBe("report");
+    await page.evaluate(() => setRoute("home"));
+    const seen = await watch(page, 4800);
+    expect(seen).toEqual(["greet", "rear-walk", "sleep"]);
+    // 読み直し（開封済み）では出迎えない
+    await page.evaluate((id) => { openReport(id); setRoute("home"); }, id);
+    expect(await watch(page, 600)).toEqual(["sleep"]);
+    expect(errors.filter((x) => !/favicon/.test(x))).toEqual([]);
+  });
+
+  test("動きを減らす設定では最後の姿だけ：出発前は寝床だけ（走る・お座りは出ない）／置いていかれた・帰還のあとは寝姿", async ({ page }) => {
+    const errors = await freshPage(page);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await interview(page);
+    await depart(page, ["adv_elsie", "adv_mina"]);
+    expect(await watch(page, 1500)).toEqual(["-"]);
+    await depart(page, ["adv_mina"]);
+    expect(await watch(page, 1500)).toEqual(["sleep"]);
+    const id = await page.evaluate(() => { const e = state.expeditions[0]; e.startTime = Date.now() - e.durationMs - 1000; checkExpeditionCompletion(); return state.reports[0].id; });
+    await page.evaluate((id) => { openReport(id); setRoute("home"); }, id);
+    expect(await watch(page, 1500)).toEqual(["sleep"]);
+    expect(errors.filter((x) => !/favicon/.test(x))).toEqual([]);
+  });
+
+  test("?dev=1 の3つのボタンで場面をすぐ再生できる。?dev=1 なしではボタンが出ない", async ({ page }) => {
+    const errors = await freshPage(page);
+    await interview(page);
+    for (const [k, first] of [["depart", /^run-/], ["left", /^sigh$/], ["greet", /^greet$/]]) {
+      await page.locator(`[data-room-dev-elsie="${k}"]`).click();
+      expect((await pose(page))?.pose, k).toMatch(first);
+    }
+    // 終わりまで待つと本当の状態（ギルドにいる＝寝姿）に戻る
+    await page.waitForTimeout(4400);
+    expect((await pose(page))?.pose).toBe("sleep");
+    await page.goto(PLAIN_URL);
+    await page.waitForTimeout(400);
+    await expect(page.locator("[data-room-dev-elsie]")).toHaveCount(0);
+    expect(errors.filter((x) => !/favicon/.test(x))).toEqual([]);
+  });
+
+  test("寝床を ?dev=1 で動かすと寝姿も付いてくる。12通りの小さな窓にも寝姿が出る", async ({ page }) => {
+    const errors = await freshPage(page);
+    await interview(page);
+    const at = () => page.evaluate(() => { const st = document.querySelector(".room-window .room-stage").getBoundingClientRect(); const e = document.querySelector(".room-window .room-elsie:not([hidden])").getBoundingClientRect(); return (e.left + e.width / 2 - st.left) / st.width * 100; });
+    const x0 = await at();
+    await page.evaluate(() => { setRoomDevPart("elsie", { x: 60 }); syncRoomView(); });
+    expect(Math.abs(await at() - 60)).toBeLessThan(0.3);
+    expect(x0).toBeGreaterThan(70);
+    await page.evaluate(() => { roomDevParts = {}; saveRoomDevParts(); syncRoomView(); });
+    await page.locator("[data-room-dev-sheet]").click();
+    expect(await page.evaluate(() => [...document.querySelectorAll(".room-sheet .room-mini")].map((m) => m.querySelector('.room-elsie:not([hidden])')?.dataset.pose).join(","))).toBe(Array(12).fill("sleep").join(","));
     expect(errors.filter((x) => !/favicon/.test(x))).toEqual([]);
   });
 });

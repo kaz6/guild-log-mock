@@ -3305,6 +3305,147 @@ function roomPartBox(id) {
   const h = p.w * (p.ih / p.iw) * (ROOM_IMG_W / ROOM_IMG_H);
   return { x: +(p.x - p.w / 2).toFixed(2), y: +(p.y - h).toFixed(2), w: p.w, h: +h.toFixed(2) };
 }
+// ── ホームのエルシー（2026-12-03・P-030）──────────────────────────────────────────
+//   ★ 出し分けと動き。**数はこの表（ROOM_ELSIE_POSES・ROOM_ELSIE）にまとめた**（あとで変えやすくする）。★ **値は全部仮・作者未確認**（相談チャットの仮決め＋縮尺・道すじは係の仮決め）。
+//   ・ギルドにいる（status が「待機中」＝isElsieAtGuild）あいだは、寝床の上で丸まって寝ている（寝姿）。遠征中・行方不明・死亡のあいだは寝床だけ。
+//   ・出発前：一行に入って出発を決めてホームに戻ると、寝床のまわりを走り回る（約3秒で2周・走る2枚を約140ミリ秒ごとに交互）→お座り約1秒→薄れて消える。
+//   ・置いていかれた：エルシーを入れずに出発した直後（エルシーはギルドにいる）に、寝床の位置でため息を約4秒→寝姿。
+//   ・帰還：帰還の報告を**初めて読んで**ホームに戻ると、出迎え約2秒（尾の揺れ＝絵の傾き）→後ろ姿で寝床へ約2秒→寝姿。間引きは無し（毎回）。
+//   ・動きを減らす設定（prefers-reduced-motion）のときは、最後の姿だけ（走る・お座りは出ない＝寝床だけ／ため息・出迎えのあとは寝姿）。
+//   ★ 描き方は新しく作らない：パーツと同じ（絵の上の％・下端が足元・影は roomShadow の値を使う）。エルシーの絵は寝床の「後ろ」と「前」の2枠を持ち、
+//     寝床の向こう側を走るときだけ後ろの枠に出す（寝床に隠れる）。**寝床を ?dev=1 で置き直すと、寝姿・道すじも付いてくる**（寝床の今の位置が基準）。
+//   ★ 縮尺は絵ごとに変える：7枚は絵の描かれ方（アップ・全身）がまちまちなので、寝床（幅 9.9%＝約55cm と見立てた）に対する体の大きさがそろうように w（部屋の幅に対する％）を決めた。
+//     sw・ar・sa は影（パーツと同じ：幅の倍・横縦比・濃さの倍）。
+const ROOM_ELSIE_POSES = {
+  "run-a":     { img: "elsie/run-a.png",     iw: 1134, ih: 718,  w: 8.3, sw: 0.75, ar: 4,   sa: 0.8 },
+  "run-b":     { img: "elsie/run-b.png",     iw: 802,  ih: 837,  w: 5.1, sw: 1.1,  ar: 3,   sa: 0.8 },
+  "sigh":      { img: "elsie/sigh.png",      iw: 999,  ih: 388,  w: 7.2, sw: 1.0,  ar: 4,   sa: 0.5 },
+  "greet":     { img: "elsie/greet.png",     iw: 726,  ih: 1179, w: 3.4, sw: 1.3,  ar: 3,   sa: 1 },
+  "rear-walk": { img: "elsie/rear-walk.png", iw: 562,  ih: 1124, w: 2.6, sw: 1.4,  ar: 3,   sa: 1 },
+  "sleep":     { img: "elsie/sleep.png",     iw: 792,  ih: 671,  w: 6.4, sw: 1.0,  ar: 3.5, sa: 0.5 },
+  "sit":       { img: "elsie/sit.png",       iw: 725,  ih: 1156, w: 3.4, sw: 1.3,  ar: 3,   sa: 1 }
+};
+const ROOM_ELSIE = {
+  // 出発前
+  runMs: 3000, runLaps: 2, runFrameMs: 140, sitMs: 1000, fadeMs: 600,
+  // 寝床の大きさ（bw＝幅・bh＝高さ）に対する道すじ。sleepUp＝寝姿の足元が寝床の下端から上へ（bh の倍）／orbitUp＝走る道すじの中心／orbitRx・orbitRy＝その半径
+  sleepUp: 0.22, orbitUp: 0.25, orbitRx: 0.95, orbitRy: 0.42,
+  // 置いていかれた
+  sighMs: 4000, sighBreathMs: 2000, sighBreath: 0.04,
+  // 帰還
+  greetMs: 2000, greetTiltMs: 400, greetTilt: 4, walkMs: 2000, walkWobbleMs: 500, walkWobble: 2
+};
+// シーンの長さ（合計。ミリ秒）
+const ROOM_ELSIE_TOTAL = {
+  depart: ROOM_ELSIE.runMs + ROOM_ELSIE.sitMs + ROOM_ELSIE.fadeMs,
+  left: ROOM_ELSIE.sighMs,
+  greet: ROOM_ELSIE.greetMs + ROOM_ELSIE.walkMs
+};
+const roomElsie = { scene: null, t0: 0, raf: 0, pending: null, preloaded: false };
+// 寝床の今の位置から、寝姿・道すじの基準点を出す（寝床を ?dev=1 で動かしていれば、その値）
+function roomElsieGeom() {
+  const b = roomPartNow(ROOM_PARTS.find((q) => q.id === "elsie"));
+  const bh = b.w * (b.ih / b.iw) * (ROOM_IMG_W / ROOM_IMG_H);
+  const cy = b.y - bh * ROOM_ELSIE.orbitUp;
+  const ry = bh * ROOM_ELSIE.orbitRy;
+  return { cx: b.x, sleepY: b.y - bh * ROOM_ELSIE.sleepUp, cy, rx: b.w * ROOM_ELSIE.orbitRx, ry, frontY: cy + ry };
+}
+// シーン name の ms ミリ秒めの姿。null＝出ない。{ pose, x, y（足元・％）, flip, rot（度）, sy（縦の伸び縮み）, op（透明度）, behind（寝床の後ろの枠に出す） }
+function roomElsieAt(name, ms) {
+  const g = roomElsieGeom();
+  const E = ROOM_ELSIE;
+  const base = { flip: false, rot: 0, sy: 1, op: 1, behind: false };
+  if (name === "rest") return { ...base, pose: "sleep", x: g.cx, y: g.sleepY };
+  if (name === "depart") {
+    if (ms < E.runMs) {
+      const th = Math.PI / 2 - 2 * Math.PI * E.runLaps * (ms / E.runMs); // 寝床の手前から、画面では反時計まわり（手前の側を右へ走る）
+      const sin = Math.sin(th);
+      return { ...base, pose: Math.floor(ms / E.runFrameMs) % 2 === 0 ? "run-a" : "run-b", x: g.cx + g.rx * Math.cos(th), y: g.cy + g.ry * sin, flip: sin < 0, behind: sin < 0 };
+    }
+    if (ms < E.runMs + E.sitMs) return { ...base, pose: "sit", x: g.cx, y: g.frontY };
+    if (ms < ROOM_ELSIE_TOTAL.depart) return { ...base, pose: "sit", x: g.cx, y: g.frontY, op: 1 - (ms - E.runMs - E.sitMs) / E.fadeMs };
+    return null; // 一行と出かけたので、ホームにはいない
+  }
+  if (name === "left") {
+    if (ms < E.sighMs) return { ...base, pose: "sigh", x: g.cx, y: g.sleepY, sy: 1 - E.sighBreath * (0.5 - 0.5 * Math.cos(2 * Math.PI * ms / E.sighBreathMs)) };
+    return roomElsieAt("rest", 0);
+  }
+  if (name === "greet") {
+    if (ms < E.greetMs) return { ...base, pose: "greet", x: g.cx, y: g.frontY, rot: E.greetTilt * Math.sin(2 * Math.PI * ms / E.greetTiltMs) };
+    if (ms < ROOM_ELSIE_TOTAL.greet) {
+      const u = (ms - E.greetMs) / E.walkMs;
+      const k = u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2; // ゆっくり出て、ゆっくり着く
+      return { ...base, pose: "rear-walk", x: g.cx, y: g.frontY + (g.sleepY - g.frontY) * k, rot: E.walkWobble * Math.sin(2 * Math.PI * (ms - E.greetMs) / E.walkWobbleMs) };
+    }
+    return roomElsieAt("rest", 0);
+  }
+  return null;
+}
+// 窓 el の中のエルシーの絵（後ろの枠・前の枠）を s のとおりに描く。★ el の外の状態は読まない・書かない（12通りの小さな窓でも使う）
+function paintRoomElsie(el, s) {
+  const slots = { back: el.querySelector('[data-elsie="back"]'), front: el.querySelector('[data-elsie="front"]') };
+  if (!slots.back || !slots.front) return;
+  for (const k of ["back", "front"]) {
+    const n = slots[k];
+    const on = !!s && (s.behind ? "back" : "front") === k;
+    n.hidden = !on;
+    if (!on) { n.dataset.pose = ""; continue; }
+    const p = ROOM_ELSIE_POSES[s.pose];
+    roomSetSrc(n.querySelector("img"), p.img);
+    n.dataset.pose = s.pose;
+    n.style.left = `${s.x.toFixed(2)}%`;
+    n.style.top = `${s.y.toFixed(2)}%`;
+    n.style.width = `${p.w}%`;
+    n.style.opacity = String(+s.op.toFixed(3));
+    n.style.setProperty("--scx", "0.5");
+    n.style.setProperty("--sw", String(p.sw));
+    n.style.setProperty("--sar", String(p.ar));
+    n.querySelector(".room-shadow").style.opacity = String(p.sa);
+    n.querySelector("img").style.transform = `scale(${s.flip ? -1 : 1}, ${s.sy}) rotate(${s.rot.toFixed(2)}deg)`;
+  }
+}
+// ふだんの姿（シーンが動いていないとき）。ギルドにいれば寝姿、いなければ寝床だけ
+function syncRoomElsie(el) {
+  if (roomElsie.scene) return; // シーンの最中は roomElsieTick が描く
+  paintRoomElsie(el, isElsieAtGuild() ? roomElsieAt("rest", 0) : null);
+}
+function roomElsieTick() {
+  cancelAnimationFrame(roomElsie.raf);
+  const name = roomElsie.scene;
+  if (!name || !roomView) { roomElsie.scene = null; return; }
+  const ms = performance.now() - roomElsie.t0;
+  if (ms >= ROOM_ELSIE_TOTAL[name]) {
+    roomElsie.scene = null;
+    syncRoomElsie(roomView);
+    return;
+  }
+  paintRoomElsie(roomView, roomElsieAt(name, ms));
+  roomElsie.raf = requestAnimationFrame(roomElsieTick);
+}
+// シーンを頭から動かす（途中のシーンは捨てる）。動きを減らす設定のときは動かさず、最後の姿だけにする。
+function roomElsiePlay(name) {
+  if (!ROOM_ELSIE_TOTAL[name]) return;
+  cancelAnimationFrame(roomElsie.raf);
+  roomElsie.scene = null;
+  if (!roomView) return;
+  if (prefersReducedMotion()) { syncRoomElsie(roomView); return; }
+  if (!roomElsie.preloaded) { // 走る・出迎えの絵は最初に動かすときに読み込む（ふだんは寝姿の1枚だけ）
+    roomElsie.preloaded = true;
+    Object.values(ROOM_ELSIE_POSES).forEach((p) => { new Image().src = ROOM_ASSET_DIR + p.img; });
+  }
+  roomElsie.scene = name;
+  roomElsie.t0 = performance.now();
+  roomElsieTick();
+}
+// 出発・帰還の読み終えのあと、ホームを描くときに動かす（setHomeHtml）。置いていかれた・帰還の出迎えは、エルシーがギルドにいるときだけ。
+function roomElsieQueue(name) { roomElsie.pending = name; }
+function roomElsieStartPending() {
+  const name = roomElsie.pending;
+  roomElsie.pending = null;
+  if (!name) return;
+  if (name !== "depart" && !isElsieAtGuild()) return;
+  roomElsiePlay(name);
+}
 // ── ?dev=1 のパーツ置き直し（2026-11-28・P-019）──────────────────────────────────
 //   ★ 動かした値は**その端末の localStorage の DEV_MODE 専用の鍵**に残す（ゲームのセーブ＝STORAGE_KEY には混ぜない）。
 //   ★ **?dev=1 なしでは読まない・効かせない**（roomPartNow が表の値をそのまま返す）。
@@ -3476,6 +3617,10 @@ function roomPseudo(i, k) {
   return x - Math.floor(x);
 }
 
+// エルシーの絵の枠（寝床の後ろ・前の2つ。ふだんは隠れている。描くのは paintRoomElsie）
+function roomElsieSlotHtml(slot) {
+  return `<div class="room-elsie" data-elsie="${slot}" hidden><i class="room-shadow"></i><img alt="" draggable="false"></div>`;
+}
 // 部屋の絵の層（背景・受付嬢・パーツ・粒）。常設の窓と、?dev=1 の「12通りを見る」の12枚が同じものを使う（P-022。描き方を2通り持たない）
 function roomLayersHtml() {
   const groups = ["morning", "noon", "evening"].map((t) =>
@@ -3483,7 +3628,7 @@ function roomLayersHtml() {
   return `
           ${groups}
           <img class="room-uk" src="${ROOM_ASSET_DIR}summer-uketsuke.png" alt="" draggable="false">
-          <div class="room-parts">${ROOM_PARTS.map((p0) => { const p = roomPartNow(p0); return `<div class="room-part" data-part="${p.id}" style="left:${p.x}%;top:${p.y}%;width:${p.w}%"><i class="room-shadow" style="--scx:${p.shadow.cx};--sw:${p.shadow.sw};--sar:${p.shadow.ar}"></i><img src="${ROOM_ASSET_DIR}${p.img}" alt="" draggable="false"></div>`; }).join("")}</div>
+          <div class="room-parts">${roomElsieSlotHtml("back")}${ROOM_PARTS.map((p0) => { const p = roomPartNow(p0); return `<div class="room-part" data-part="${p.id}" style="left:${p.x}%;top:${p.y}%;width:${p.w}%"><i class="room-shadow" style="--scx:${p.shadow.cx};--sw:${p.shadow.sw};--sar:${p.shadow.ar}"></i><img src="${ROOM_ASSET_DIR}${p.img}" alt="" draggable="false"></div>`; }).join("")}${roomElsieSlotHtml("front")}</div>
           <div class="room-fx"><div class="room-snowwin"></div></div>`;
 }
 
@@ -3519,6 +3664,11 @@ function buildRoomView() {
         </span>
         <span class="room-dev-sel" role="status"></span>
       </div>
+      <div class="room-dev-row" role="group" aria-label="エルシーの場面">
+        <button type="button" class="room-dev-btn" data-room-dev-elsie="depart">エルシー：出発前（走る）</button>
+        <button type="button" class="room-dev-btn" data-room-dev-elsie="left">エルシー：置いていかれた（ため息）</button>
+        <button type="button" class="room-dev-btn" data-room-dev-elsie="greet">エルシー：帰還（出迎え）</button>
+      </div>
       <div class="room-dev-row">
         <button type="button" class="room-dev-btn" data-room-dev-sheet>12通りを見る</button>
       </div>
@@ -3540,6 +3690,8 @@ function buildRoomView() {
     el.querySelector("[data-room-dev-now]").addEventListener("click", () => { roomState.devHour = null; syncRoomView(); });
     bindRoomDevParts(el);
     el.querySelector("[data-room-dev-sheet]").addEventListener("click", openRoomSheet);
+    // エルシーの3つの場面をすぐ再生する（P-030。エルシーがギルドにいるかに関わらず頭から動かす。終わったあとは本当の状態の姿）
+    el.querySelectorAll("[data-room-dev-elsie]").forEach((b) => b.addEventListener("click", () => roomElsiePlay(b.dataset.roomDevElsie)));
   }
   return el;
 }
@@ -3627,6 +3779,7 @@ function syncRoomView() {
   const season = roomSeasonNow();
   const hour = roomHourNow();
   paintRoomLayers(el, season, hour);
+  syncRoomElsie(el);
   const stage = el.querySelector(".room-stage");
   // パーツの置き直し中の印（?dev=1）
   const editing = DEV_MODE && roomState.devEdit;
@@ -3774,6 +3927,7 @@ function openRoomSheet() {
     const season = m.dataset.miniSeason;
     paintRoomLayers(m, season, Number(m.dataset.miniHour));
     m.querySelector(".room-uk").className = "room-uk shown"; // 受付嬢はフェードなしで出す
+    paintRoomElsie(m, roomElsieAt("rest", 0)); // エルシーはふだんの寝姿（P-030）
     buildRoomParticles(m, season);
     m.querySelectorAll(".room-leaf, .room-flake").forEach((n) => { // 止めた1コマ（番号から決まる位相）
       n.style.animationDelay = `${(-(Number(n.dataset.ph) % Number(n.dataset.dur))).toFixed(3)}s`;
@@ -3857,6 +4011,7 @@ function showRoomNotice(text) {
 //   揺れの位相・なぞった位置を戻して、受付嬢をフェードで出す。
 function setHomeHtml(html) {
   if (!roomView) roomView = buildRoomView();
+  roomElsieStartPending(); // 出発・帰還のあとの動き（P-030）。静かな姿を描く前に決めておく
   const tpl = document.createElement("template");
   tpl.innerHTML = html;
   const slot = [...tpl.content.childNodes].find((n) => n.id === "roomSlot");
@@ -6085,6 +6240,8 @@ function startExpedition() {
   selectedSharedItems = [];
   selectedObsHolders = [];
   saveState();
+  // ★ エルシーの動き（P-030）：一行に入っていれば出発前に走る。入れずに出発したときは置いていかれてため息（エルシーがギルドにいるときだけ。roomElsieStartPending が見る）
+  roomElsieQueue(expedition.adventurerIds.includes("adv_elsie") ? "depart" : "left");
   setRoute("home");
 }
 
@@ -6121,6 +6278,7 @@ function dismissResultReportId(id) {
 function openReport(id) {
   const report = state.reports.find((item) => item.id === id);
   if (!report) return;
+  if (!report.opened) roomElsieQueue("greet"); // 帰還の報告を初めて読んだ：ホームに戻ったとき、エルシーが出迎える（P-030）
   report.opened = true;
   // ★ 報告書を開いた＝行方不明が判明した（2026-08-18・EX-070。名簿で見たときと同じ扱い）。
   (report.hiddenTags?.missingIds ?? []).forEach((advId) => revealMissing(getAdventurer(advId)));
