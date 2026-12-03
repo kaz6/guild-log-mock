@@ -1,14 +1,12 @@
 // 生態目録は最初の生き物に出会うまで無い（2026-10-23・EX-163 段階3）。
 // ★ 「出会った」＝生態目録の最初の枠が立ったとき（読了の封で、observationNotes が null でない報告書）。
-//   そのとき受付嬢が白紙の本を渡す一言を出し、ナビの「生態目録」とホームの本が現れる。
+//   そのとき受付嬢が白紙の本を渡す一言を出し、ホームの本が現れる（生態目録が開く）。
 // ★ 古いセーブ（ecologyBook の鍵が無く、面接を終えている）では隠さない。
 const { test, expect } = require("@playwright/test");
 const { URL, freshPage, interview } = require("../helpers/app");
 
-const navShown = (page) => page.evaluate(() => {
-  const b = document.querySelector('.nav-button[data-route="ecology"]');
-  return Boolean(b && b.offsetParent !== null);
-});
+// 2026-12-03・P-034：上のボタンをやめた。「目録が開いているか」は、本の枠（ROOM_OBJECTS の book）が見ているのと同じ条件で見る
+const navShown = (page) => page.evaluate(() => isEcologyBookShown());
 const bookTouchable = async (page) => {
   await page.evaluate(() => { if (route === "home") render(); }); // 2026-11-27・P-015：3枚をやめたので、枚を動かさず描き直すだけ
   return (await page.locator('button[data-room-object="book"]').count()) > 0;
@@ -17,7 +15,7 @@ const bookTouchable = async (page) => {
 test("出会う前は出ない／最初の枠が立った封で一言が出て、目録が現れる", async ({ page }) => {
   const errors = await freshPage(page);
   await interview(page);
-  expect(await navShown(page), "出会う前のナビ").toBe(false);
+  expect(await navShown(page), "出会う前の目録").toBe(false);
   expect(await bookTouchable(page), "出会う前の本").toBe(false);
   expect(await page.locator("[data-ecology-book]").count()).toBe(0);
 
@@ -37,7 +35,7 @@ test("出会う前は出ない／最初の枠が立った封で一言が出て�
   await page.evaluate((rid) => { state.activeReportId = rid; setRoute("report"); stampReport(rid); }, id);
   await page.waitForTimeout(200);
   expect(await page.locator("[data-ecology-book]").count(), "封をした報告書の画面に一言").toBe(1);
-  expect(await navShown(page), "封のあとのナビ").toBe(true);
+  expect(await navShown(page), "封のあとの目録").toBe(true);
 
   // 読むまではホームにも残る。読んだら消え、目録は出たまま
   await page.evaluate(() => setRoute("home"));
@@ -66,7 +64,7 @@ test("古いセーブ（鍵が無く、面接済み・枠0）では目録を隠�
     localStorage.setItem(STORAGE_KEY, JSON.stringify(raw));
   });
   await page.goto(URL); await page.waitForTimeout(400);
-  expect(await navShown(page), "古いセーブのナビ").toBe(true);
+  expect(await navShown(page), "古いセーブの目録").toBe(true);
   expect(await bookTouchable(page), "古いセーブの本").toBe(true);
   expect(await page.locator("[data-ecology-book]").count(), "古いセーブで一言を言い出さない").toBe(0);
   expect(errors).toEqual([]);

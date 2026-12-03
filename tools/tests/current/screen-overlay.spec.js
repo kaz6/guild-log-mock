@@ -76,17 +76,17 @@ test.describe("重ね窓（P-033）", () => {
     expect(errors).toEqual([]);
   });
 
-  test("窓の中で画面を行き来できる（上のボタンから別の画面へ）。窓の中の送りは一番上から", async ({ page }) => {
+  test("窓の中で別の画面へ移れる（setRoute）。窓の中の送りは一番上から", async ({ page }) => {
     const errors = await freshPage(page);
     await interview(page);
     await page.locator('[data-room-object="shelf"]').click({ force: true });
     await page.evaluate(() => { const b = document.getElementById("screenBody"); b.scrollTop = b.scrollHeight; });
     expect(await page.evaluate(() => document.getElementById("screenBody").scrollTop)).toBeGreaterThan(0);
-    await page.locator('.nav-button[data-route="quests"]').click(); // 上のボタンは窓が開いていても押せる（P-034 までは残す）
+    await page.evaluate(() => setRoute("quests")); // 2026-12-03・P-034：上のボタンをやめたので、画面の中のつながり（setRoute）で移る
     expect(await page.evaluate(() => route)).toBe("quests");
     await expect(overlay(page)).toBeVisible();
     expect(await page.evaluate(() => document.getElementById("screenBody").scrollTop)).toBe(0);
-    await page.locator('.nav-button[data-route="home"]').click();
+    await page.locator("#screenClose").click();
     await expect(overlay(page)).toBeHidden();
     expect(errors).toEqual([]);
   });

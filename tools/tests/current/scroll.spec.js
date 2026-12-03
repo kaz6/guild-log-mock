@@ -19,7 +19,7 @@ test("画面を移ると一番上から見える", async ({ page }) => {
   // ★ 2026-12-03・P-033：ホーム以外の画面は重ね窓の中に開く。送られるのは窓の中（#screenBody）で、ページ（window）は動かない
   await page.evaluate(() => { const b = document.getElementById("screenBody"); b.scrollTop = b.scrollHeight; });
   expect(await page.evaluate(() => document.getElementById("screenBody").scrollTop)).toBeGreaterThan(0);
-  await page.locator('[data-route="quests"]').first().click();
+  await page.evaluate(() => setRoute("quests")); // 2026-12-03・P-034：上のボタンをやめた
   await page.waitForTimeout(200);
   expect(await page.evaluate(() => document.getElementById("screenBody").scrollTop)).toBe(0);
   expect(errors).toEqual([]);

@@ -98,9 +98,9 @@ test.describe("吹き出しの目次と帳簿（EX-161 段階2）", () => {
     await page.locator(".room-bubble-item", { hasText: "名簿" }).click();
     const viaPapers = await page.evaluate(() => ({ route, title: document.getElementById("viewTitle").textContent }));
     await page.evaluate(() => setRoute("home"));
-    await page.locator('[data-route="adventurers"]').click();
-    const viaNav = await page.evaluate(() => ({ route, title: document.getElementById("viewTitle").textContent }));
-    expect(viaPapers).toEqual(viaNav);
+    await page.locator('[data-room-object="shelf"]').click({ force: true }); // 2026-12-03・P-034：上のボタンをやめたので、本棚（もう1つの入り口）と同じ先かを見る
+    const viaShelf = await page.evaluate(() => ({ route, title: document.getElementById("viewTitle").textContent }));
+    expect(viaPapers).toEqual(viaShelf);
     await page.evaluate(() => { setRoute("home"); });
     await page.locator('[data-room-object="pen"]').click({ force: true });
     // 綴じるカードは最初の報告書を開くまで出ない＝目次にも出さない
