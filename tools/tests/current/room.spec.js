@@ -528,6 +528,8 @@ test.describe("ホームの背景（絵の層・P-015）", () => {
     await page.reload();
     await page.waitForTimeout(300);
     await interview(page);
+    // ★ 季節を夏に決める（2026-12-03・P-030）。冬（12〜2月）は木漏れ日の層が無く、端末の日付が冬だと揺れを探す下の行で落ちた（日付で赤くなる試験だった）
+    await page.evaluate(() => { roomState.devSeason = "summer"; syncRoomView(); });
     await page.evaluate(() => { document.querySelector(".room-window").__mark = "same"; });
     await page.waitForTimeout(2200); // フェードが終わるまで
     expect(await page.locator(".room-uk").getAttribute("class")).toContain("fade");
