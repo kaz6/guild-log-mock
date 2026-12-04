@@ -54,6 +54,9 @@ test.describe("立ち絵の出し方（P-037）", () => {
     await page.waitForTimeout(150);
     expect(await page.evaluate(() => JSON.stringify(portraitFadeNow("hired")))).toBe(await page.evaluate(() => JSON.stringify(PORTRAIT_FADE[1])));
     await expect(frame(page).locator(".interview-face")).toHaveCount(3);
+    // 面接を終えてホームを出しても、道具は無い（?dev なし）
+    await interview(page);
+    await expect(page.locator(".room-window")).toHaveCount(1);
     await expect(page.locator("[data-pf-panel], [data-pf-sample], .room-dev")).toHaveCount(0);
   });
 
@@ -142,6 +145,31 @@ test.describe("立ち絵の出し方（P-037）", () => {
     // 終わったら inline が外れ、data-face の規則だけで c が見える
     await expect.poll(() => c.evaluate((e) => e.getAttribute("style") || ""), { timeout: 5000 }).toBe("");
     expect(await c.evaluate((e) => getComputedStyle(e).opacity)).toBe("1");
+  });
+
+  test("「合格です！」へ変わるとき、消えるのは画面に出ていた口とじ（b）。口あき（a）が一瞬出てから消えることはない", async ({ page }) => {
+    await freshPage(page);
+    await putDev(page, { hired: { face: "c", out: 700, in: 300, overlap: false, gap: 0 } });
+    // 「いたしません！」のページまで進め、口パクの戻し（a → b）が終わるのを待つ（控えが a のまま残る状況を作る）
+    for (let i = 0; i < 40; i++) {
+      const text = await page.locator(".speech-window").innerText().catch(() => "");
+      if (/いたしません！/.test(text) && !/合格です/.test(text)) break;
+      const next = page.locator(".window-next").first();
+      if (await next.isVisible()) { await next.click(); continue; }
+      const named = page.locator("#interviewNameInput");
+      if (await named.isVisible()) await named.fill("カズ");
+      for (const name of ["面接を始める", "次へ", "お金のため"]) { const b = page.getByRole("button", { name, exact: true }).first(); if (await b.isVisible()) { await b.click(); break; } }
+      await page.waitForTimeout(60);
+    }
+    await expect.poll(() => face(page), { timeout: 3000 }).toBe("b");
+    await page.locator(".window-next").first().click(); // 「合格です！」のページへ
+    await expect(frame(page)).toHaveAttribute("data-pf", /^hired-/);
+    await expect.poll(() => frame(page).getAttribute("data-pf-total")).toBe("1000");
+    const dur = (f) => frame(page).locator(`.interview-face[data-f='${f}']`).evaluate((e) => getComputedStyle(e).transitionDuration);
+    expect(await dur("b"), "消えるのは b").toBe("0.7s");
+    expect(await dur("a"), "a には動きを付けない").toBe("0s");
+    // 動きの付く前の1コマも、見えているのは b（a ではない）
+    expect(await frame(page).locator(".interview-face[data-f='a']").evaluate((e) => getComputedStyle(e).opacity)).toBe("0");
   });
 
   test("ゲームの面接：最初に出るときも表の値でフェードイン（最初は何も出ていない所から）", async ({ page }) => {

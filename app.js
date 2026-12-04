@@ -2919,11 +2919,13 @@ function interviewPortraitHtml() {
   const face = interviewPortraitFace();
   const hired = interviewIsHired();
   // 顔が変わるとき（最初に出る／「合格です！」へ）だけフェードする。口パク（a⇔b）は即入れ替え。動きを減らす設定のときは全部即入れ替え
+  //   ★ 「前の顔」は、いま画面に出ている顔（描き直す前の枠の data-face）から取る。口パクの戻し（a→b）は枠の印だけを書き換えるので、控え（interviewShownFace）は a のまま残っていることがある
+  const onScreen = document.querySelector(".interview-portrait")?.dataset.face ?? interviewShownFace;
   let scene = null;
   let from = null;
   if (!prefersReducedMotion()) {
     if (interviewShownFace === null) scene = "enter";
-    else if (hired && !interviewShownHired && interviewShownFace !== face) { scene = "hired"; from = interviewShownFace; }
+    else if (hired && !interviewShownHired && onScreen !== face) { scene = "hired"; from = onScreen; }
   }
   interviewShownFace = face;
   interviewShownHired = hired;
