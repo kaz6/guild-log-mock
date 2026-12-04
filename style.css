@@ -1835,6 +1835,13 @@ body[data-look="paper"] .memo-text { color: var(--paper-ink); }
 .room-edit .room-part.sel { outline: 2px solid #ffd35a; }
 .room-edit .room-hit, .room-edit .room-bubble { pointer-events: none; }
 .room-dev-sel, .room-dev-copystate { font-size: 12px; }
+/* ?dev=1「立ち絵の出し方」（P-037）。小さな見本の枠に5枚を重ね、フェードの透明度だけを動かす（面接の枠と同じ作り） */
+.room-dev-pfade { width: 100%; }
+.room-dev-pfade summary { cursor: pointer; min-height: 28px; }
+.room-dev-pfade .room-dev-row { margin-top: 6px; }
+.room-dev-num { width: 5.5em; }
+.pfade-sample { position: relative; width: 96px; aspect-ratio: 820 / 1412; background: #f1e6cf; border: 1px solid rgba(120, 90, 50, 0.35); flex: none; }
+.pfade-sample .pfade-face { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; object-position: 50% 100%; opacity: 0; pointer-events: none; user-select: none; }
 .room-dev-out { width: 100%; box-sizing: border-box; font: 12px/1.5 ui-monospace, monospace; color: var(--paper-ink, #2b2620); background: #fff; border: 1px solid var(--paper-ink, #2b2620); }
 
 /* ホームの付箋（2026-10-23・EX-163）。★ 急かさない：動き・点滅・件数は付けない。押すと剝がせる */

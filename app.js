@@ -2796,7 +2796,86 @@ function scrollToInterviewWindowIfMoved() {
 //   ★ 会話の窓に文字送りは無い（1ページを丸ごと出す）ので、口パクは「ページが変わった直後に a を短く出して b に戻す」形にする。
 //   ★ c に切り替えるのは台本の「合格です！」から（step 5 の2ページ目。「……いたしません！」の溜めのあとの行）。面接の終わりまで c のまま。
 //   ★ 変えるのは面接の枠だけ。ほかの5画面の受付嬢の枠（.reception-portrait のまま）には入れない。
-const INTERVIEW_PORTRAIT_FACES = ["a", "b", "c"];
+const INTERVIEW_PORTRAIT_FACES = ["a", "b", "c"]; // 面接の枠に置く顔の基本の3枚（表で別の顔を選んだときだけ、その顔も足す）
+
+// ── 立ち絵の出し方の表（2026-12-04・P-037。★ 値と場面の分け方は仮＝相談チャットの仮決め・作者未確認）──────────────
+//   顔が変わるときは「フェードアウト → フェードイン」。場面ごとに、出す顔・消える時間・出る時間・重ねるか・間（ミリ秒）を1か所の表に持つ。
+//   ★ 作者は ?dev=1 のホームの「立ち絵の出し方」で数字を変えて見られる（変えた値は DEV 専用の鍵に残る。?dev=1 なしでは読まない・効かせない）。
+//   ★ 口パク（a⇔b）はフェードにしない（今までどおり即入れ替え）。動きを減らす設定のときは、ゲームの中ではフェードせず即入れ替え。
+//   from＝前に出ている顔（null＝何も出ていない。消える時間は効かない）。face＝出す顔（5枚から）。
+//   overlap が真なら、消えるのと出るのを同時に始める（重ねる）。偽なら、消え終わって gap ミリ秒あけてから出る。
+const PORTRAIT_FACE_FILES = {
+  a: "uketsuke-interview-a.png", b: "uketsuke-interview-b.png", c: "uketsuke-interview-c.png",
+  smile: "uketsuke-smile.png", think: "uketsuke-think.png"
+};
+const PORTRAIT_FACE_LABELS = { a: "面接中・口あき", b: "面接中・口とじ", c: "採用です", smile: "通常の笑顔", think: "考える顔" };
+const PORTRAIT_FADE = [
+  { id: "enter", label: "面接で最初に出るとき", from: null, face: "b", out: 200, in: 250, overlap: false, gap: 0 },
+  { id: "hired", label: "面接中 → 「合格です！」", from: "b", face: "c", out: 200, in: 250, overlap: false, gap: 0 }
+];
+const PORTRAIT_FADE_MAX_MS = 3000;
+const PORTRAIT_FADE_DEV_KEY = "expeditionGuildLogMockDevPortraitFade" + STORAGE_SUFFIX;
+function portraitFadeClean(v, base) {
+  const ms = (x, d) => (Number.isFinite(x) ? Math.min(PORTRAIT_FADE_MAX_MS, Math.max(0, Math.round(x))) : d);
+  return {
+    face: Object.prototype.hasOwnProperty.call(PORTRAIT_FACE_FILES, v?.face) ? v.face : base.face,
+    out: ms(v?.out, base.out),
+    in: ms(v?.in, base.in),
+    overlap: typeof v?.overlap === "boolean" ? v.overlap : base.overlap,
+    gap: ms(v?.gap, base.gap)
+  };
+}
+function loadPortraitFadeDev() {
+  if (!DEV_MODE) return {};
+  try {
+    const raw = JSON.parse(localStorage.getItem(PORTRAIT_FADE_DEV_KEY) || "{}");
+    const out = {};
+    for (const row of PORTRAIT_FADE) if (raw?.[row.id]) out[row.id] = portraitFadeClean(raw[row.id], row);
+    return out;
+  } catch (_) { return {}; }
+}
+let portraitFadeDev = loadPortraitFadeDev(); // id → { face, out, in, overlap, gap }（触った場面だけ）
+function savePortraitFadeDev() {
+  try {
+    if (Object.keys(portraitFadeDev).length === 0) localStorage.removeItem(PORTRAIT_FADE_DEV_KEY);
+    else localStorage.setItem(PORTRAIT_FADE_DEV_KEY, JSON.stringify(portraitFadeDev));
+  } catch (_) { /* 私用モード等：画面の中だけで変える */ }
+}
+// 今の場面の値（表の値。?dev=1 で変えていれば、その値）
+function portraitFadeNow(id) {
+  const base = PORTRAIT_FADE.find((r) => r.id === id);
+  const o = DEV_MODE ? portraitFadeDev[id] : null;
+  return o ? { ...base, ...o } : base;
+}
+function setPortraitFadeDev(id, patch) {
+  portraitFadeDev[id] = portraitFadeClean({ ...portraitFadeNow(id), ...patch }, PORTRAIT_FADE.find((r) => r.id === id));
+  savePortraitFadeDev();
+}
+// フェードを流す。★ 枠の中の img（data-f が顔）の透明度に、inline の transition で動きを付ける。ゲームの面接の枠と ?dev=1 の見本の枠が同じこの関数を通る（描き方を2通り持たない）。
+//   fromFace が null か toFace と同じなら、消える側は無い。戻り値＝全部が終わるまでのミリ秒。
+//   keep が真（見本の枠）なら、終わっても最後の状態のまま。偽（面接の枠）なら inline を外し、data-face の規則に任せる（口パクの即入れ替えを邪魔しない）。
+function portraitFadeRun(frame, imgSel, fromFace, toFace, spec, keep) {
+  const imgs = {};
+  frame.querySelectorAll(imgSel).forEach((i) => { imgs[i.dataset.f] = i; });
+  clearTimeout(frame._pfTimer);
+  const inn = imgs[toFace];
+  if (!inn) return 0;
+  const out = fromFace && fromFace !== toFace ? imgs[fromFace] : null;
+  for (const i of Object.values(imgs)) { i.style.transition = "none"; i.style.opacity = i === out || (i === inn && fromFace === toFace) ? "1" : "0"; }
+  void frame.offsetWidth; // 初めの状態を確かに確定させてから動かす（そうしないと動きが付かない）
+  const outMs = out ? spec.out : 0;
+  const inDelay = !out || spec.overlap ? 0 : outMs + spec.gap;
+  const total = fromFace === toFace ? 0 : Math.max(outMs, inDelay + spec.in);
+  if (out) { out.style.transition = `opacity ${outMs}ms linear 0ms`; out.style.opacity = "0"; }
+  if (fromFace !== toFace) { inn.style.transition = `opacity ${spec.in}ms linear ${inDelay}ms`; inn.style.opacity = "1"; }
+  frame.dataset.pfTotal = String(total);
+  if (!keep) {
+    frame._pfTimer = setTimeout(() => {
+      for (const i of Object.values(imgs)) { i.style.removeProperty("transition"); i.style.removeProperty("opacity"); }
+    }, total + 60);
+  }
+  return total;
+}
 const INTERVIEW_MOUTH_OPEN_MS = 400; // a を出している長さ（カード：0.3〜0.5秒）
 let interviewMouthViewKey = null; // 口パクを出した「段:ページ」の控え（描き直しでは動かさない）
 let interviewMouthOpenUntil = 0;
@@ -2807,16 +2886,24 @@ const INTERVIEW_STEP5_PARAGRAPHS = [
   ["それでは、面接の結果は後日郵送にてお送りを……いたしません！"],
   ["合格です！", "あなたのお人柄ならしっかりやっていただけると！わたしのカンがそう言ってます！", "人事権はわたしにありますので、文句なしです！"]
 ];
-function interviewPortraitFace() {
-  if (interviewStep > 5) return "c";
+// 「合格です！」のページか、それより先か（面接の終わりまで）
+function interviewIsHired() {
+  if (interviewStep > 5) return true;
   if (interviewStep === 5) {
     const pages = speechWindowPages(INTERVIEW_STEP5_PARAGRAPHS);
     const at = Math.min(speechWindowPage["iv5"] ?? 0, pages.length - 1);
     const first = pages.findIndex((page) => page.some((unit) => unit.includes("合格です！")));
-    if (first >= 0 && at >= first) return "c"; // 「合格です！」のページと、それより先のページ（人事権…）
+    if (first >= 0 && at >= first) return true; // 「合格です！」のページと、それより先のページ（人事権…）
   }
+  return false;
+}
+function interviewPortraitFace() {
+  if (interviewIsHired()) return portraitFadeNow("hired").face;
   return interviewMouthOpenUntil > Date.now() ? "a" : "b";
 }
+let interviewShownFace = null;   // 前の描画で出していた顔（顔が変わるときの「前の顔」）。null＝まだ一度も出していない
+let interviewShownHired = false;
+let interviewFadeJob = null;     // いま画面の枠に付けたフェード { token, from, to, spec }
 function interviewPortraitHtml() {
   const key = `${interviewStep}:${speechWindowPage[`iv${interviewStep}`] ?? 0}`;
   if (interviewMouthViewKey !== null && key !== interviewMouthViewKey && !prefersReducedMotion()) {
@@ -2830,8 +2917,34 @@ function interviewPortraitHtml() {
   }
   interviewMouthViewKey = key;
   const face = interviewPortraitFace();
-  return `<div class="reception-portrait interview-portrait" data-face="${face}" aria-hidden="true">${
-    INTERVIEW_PORTRAIT_FACES.map((f) => `<img class="interview-face" data-f="${f}" src="assets/portrait/uketsuke-interview-${f}.png" alt="" draggable="false" />`).join("")
+  const hired = interviewIsHired();
+  // 顔が変わるとき（最初に出る／「合格です！」へ）だけフェードする。口パク（a⇔b）は即入れ替え。動きを減らす設定のときは全部即入れ替え
+  let scene = null;
+  let from = null;
+  if (!prefersReducedMotion()) {
+    if (interviewShownFace === null) scene = "enter";
+    else if (hired && !interviewShownHired && interviewShownFace !== face) { scene = "hired"; from = interviewShownFace; }
+  }
+  interviewShownFace = face;
+  interviewShownHired = hired;
+  interviewFadeJob = null;
+  if (scene) {
+    const token = `${scene}-${Date.now()}`;
+    interviewFadeJob = { token, from, to: face, spec: portraitFadeNow(scene) };
+    // 次の描画で枠が入ったあと、動きを始める（枠が入れ替わっていたら、その枠には付けない）
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      const frame = document.querySelector(".interview-portrait");
+      const job = interviewFadeJob;
+      if (!frame || !job || frame.dataset.pf !== job.token) return;
+      portraitFadeRun(frame, ".interview-face", job.from, job.to, job.spec, false);
+    }));
+  }
+  const shown = new Set([...INTERVIEW_PORTRAIT_FACES, portraitFadeNow("enter").face, portraitFadeNow("hired").face]);
+  const faces = Object.keys(PORTRAIT_FACE_FILES).filter((f) => shown.has(f));
+  // フェードの始まりまで（動きが付くまで）の1コマが飛び出さないよう、初めの状態を inline で置いておく（前の顔が見えている／最初は何も見えていない）
+  const startOpacity = (f) => (scene ? ` style="opacity:${f === from ? 1 : 0}"` : "");
+  return `<div class="reception-portrait interview-portrait" data-face="${face}"${scene ? ` data-pf="${interviewFadeJob.token}"` : ""} aria-hidden="true">${
+    faces.map((f) => `<img class="interview-face" data-f="${f}" src="assets/portrait/${PORTRAIT_FACE_FILES[f]}" alt="" draggable="false"${startOpacity(f)} />`).join("")
   }</div>`;
 }
 
@@ -3591,6 +3704,14 @@ const DEV_EXPORTS = [
       const moved = n.x !== p.x || n.y !== p.y || n.w !== p.w;
       return `{ id: "${p.id}", x: ${n.x.toFixed(1)}, y: ${n.y.toFixed(1)}, w: ${n.w.toFixed(1)} },${moved ? "  // 動かした" : ""}`;
     }).join("\n")
+  },
+  {
+    id: "portraitFade", title: "立ち絵の出し方の表（PORTRAIT_FADE）の face・out・in・overlap・gap（仮・作者未確認）",
+    text: () => PORTRAIT_FADE.map((r) => {
+      const n = portraitFadeNow(r.id);
+      const moved = n.face !== r.face || n.out !== r.out || n.in !== r.in || n.overlap !== r.overlap || n.gap !== r.gap;
+      return `{ id: "${r.id}", face: "${n.face}", out: ${n.out}, in: ${n.in}, overlap: ${n.overlap}, gap: ${n.gap} },  // ${r.label}${moved ? "（変えた）" : ""}`;
+    }).join("\n")
   }
 ];
 function devExportText() {
@@ -3798,6 +3919,25 @@ function buildRoomView() {
       <div class="room-dev-row">
         <button type="button" class="room-dev-btn" data-room-dev-sheet>12通りを見る</button>
       </div>
+      <details class="room-dev-pfade" data-pf-panel>
+        <summary>立ち絵の出し方（面接の受付嬢の顔が変わるとき・仮）</summary>
+        <div class="room-dev-row">
+          <label>場面 <select data-pf-scene>${PORTRAIT_FADE.map((r) => `<option value="${r.id}">${r.label}</option>`).join("")}</select></label>
+          <label>出す顔 <select data-pf-face>${Object.keys(PORTRAIT_FACE_FILES).map((f) => `<option value="${f}">${PORTRAIT_FACE_LABELS[f]}</option>`).join("")}</select></label>
+        </div>
+        <div class="room-dev-row">
+          <label>消える（ms） <input type="number" class="room-dev-num" data-pf-out min="0" max="${PORTRAIT_FADE_MAX_MS}" step="50"></label>
+          <label>出る（ms） <input type="number" class="room-dev-num" data-pf-in min="0" max="${PORTRAIT_FADE_MAX_MS}" step="50"></label>
+          <label><input type="checkbox" data-pf-overlap> 重ねる（同時に始める）</label>
+          <label>間（ms） <input type="number" class="room-dev-num" data-pf-gap min="0" max="${PORTRAIT_FADE_MAX_MS}" step="50"></label>
+        </div>
+        <div class="room-dev-row">
+          <div class="pfade-sample" data-pf-sample aria-hidden="true"></div>
+          <span class="room-dev-sel" data-pf-note role="status"></span>
+          <button type="button" class="room-dev-btn" data-pf-replay>もう一度流す</button>
+          <button type="button" class="room-dev-btn" data-pf-reset>元に戻す</button>
+        </div>
+      </details>
       <div class="room-dev-row">
         <button type="button" class="room-dev-btn" data-room-dev-copy>今の値を写す</button>
         <span class="room-dev-copystate" role="status"></span>
@@ -3824,10 +3964,56 @@ function buildRoomView() {
     el.querySelector("[data-room-dev-now]").addEventListener("click", () => { roomState.devHour = null; syncRoomView(); });
     bindRoomDevParts(el);
     el.querySelector("[data-room-dev-sheet]").addEventListener("click", openRoomSheet);
+    bindPortraitFadeDev(el);
     // エルシーの3つの場面をすぐ再生する（P-030。エルシーがギルドにいるかに関わらず頭から動かす。終わったあとは本当の状態の姿）
     el.querySelectorAll("[data-room-dev-elsie]").forEach((b) => b.addEventListener("click", () => roomElsiePlay(b.dataset.roomDevElsie)));
   }
   return el;
+}
+
+// ?dev=1 の「立ち絵の出し方」（P-037）。場面を選び、出す顔・時間を数字で変えると、すぐ小さな見本の枠で「前の顔 → 次の顔」を流す
+//   （面接を最初からやり直さなくても見られる）。変えた値は DEV 専用の鍵に残り、「今の値を写す」に表の形で載る。
+//   ★ 見本は「動きを減らす」設定でも流す（数字を見るための道具なので）。ゲームの面接の枠は、その設定のとき即入れ替え。
+function bindPortraitFadeDev(el) {
+  const panel = el.querySelector("[data-pf-panel]");
+  const sample = panel.querySelector("[data-pf-sample]");
+  const q = (sel) => panel.querySelector(sel);
+  const scene = () => q("[data-pf-scene]").value;
+  const fromOf = (id) => PORTRAIT_FADE.find((r) => r.id === id).from;
+  const show = () => {
+    const row = portraitFadeNow(scene());
+    q("[data-pf-face]").value = row.face;
+    q("[data-pf-out]").value = String(row.out);
+    q("[data-pf-in]").value = String(row.in);
+    q("[data-pf-overlap]").checked = row.overlap;
+    q("[data-pf-gap]").value = String(row.gap);
+    const first = fromOf(scene()) === null; // 最初に出る場面は、消える顔が無い
+    for (const sel of ["[data-pf-out]", "[data-pf-overlap]", "[data-pf-gap]"]) q(sel).disabled = first;
+    q("[data-pf-note]").textContent = first ? "何も出ていない所から出る（消える時間・重ねる・間は効かない）" : `前の顔：${PORTRAIT_FACE_LABELS[fromOf(scene())]}（口パクは今までどおり即入れ替え）`;
+  };
+  const replay = () => {
+    if (!sample.firstChild) {
+      // 5枚の絵は、開いたときに初めて読み込む（開かないあいだはゲームに重さを足さない）
+      sample.innerHTML = Object.keys(PORTRAIT_FACE_FILES).map((f) => `<img class="pfade-face" data-f="${f}" src="assets/portrait/${PORTRAIT_FACE_FILES[f]}" alt="" draggable="false">`).join("");
+    }
+    const row = portraitFadeNow(scene());
+    portraitFadeRun(sample, ".pfade-face", fromOf(scene()), row.face, row, true);
+  };
+  panel.addEventListener("toggle", () => { if (panel.open) { show(); replay(); } });
+  q("[data-pf-scene]").addEventListener("change", () => { show(); replay(); });
+  const change = (patch) => { setPortraitFadeDev(scene(), patch); replay(); };
+  q("[data-pf-face]").addEventListener("change", (e) => change({ face: e.currentTarget.value }));
+  q("[data-pf-out]").addEventListener("input", (e) => change({ out: e.currentTarget.valueAsNumber }));
+  q("[data-pf-in]").addEventListener("input", (e) => change({ in: e.currentTarget.valueAsNumber }));
+  q("[data-pf-overlap]").addEventListener("change", (e) => change({ overlap: e.currentTarget.checked }));
+  q("[data-pf-gap]").addEventListener("input", (e) => change({ gap: e.currentTarget.valueAsNumber }));
+  q("[data-pf-replay]").addEventListener("click", replay);
+  q("[data-pf-reset]").addEventListener("click", () => {
+    portraitFadeDev = {};
+    savePortraitFadeDev();
+    show();
+    replay();
+  });
 }
 
 // ?dev=1 のパーツ置き直し（P-019）。「置き直す」が入っているあいだ：パーツは指（とマウス）で引きずれ、押せる枠は働かない。
