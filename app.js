@@ -953,7 +953,7 @@ const app = document.getElementById("app");
 //   ★ 各画面の描画は `screenHost()` に書く（窓が開いていれば #screenBody・開いていなければ #app）。画面の中身・route・setRoute の使い方は変えない。
 //   ★ 窓が開いているあいだ、下のホームは部屋だけを残す（renderHome の先頭）。ホームの下の札・カード類を二重に持たない。閉じるとホームの全体が戻る。
 //   閉じる：右上の × ／ 窓の外（暗い所）／ Esc。どれも setRoute("home")。
-const OVERLAY_ROUTES = ["quests", "adventurers", "observations", "ecology", "ledger", "report", "result"];
+const OVERLAY_ROUTES = ["quests", "adventurers", "observations", "ecology", "ledger", "report", "result", "menu"]; // menu＝システムメニュー（P-035。右上の記録員バッジから開く）
 const screenOverlayEl = document.getElementById("screenOverlay");
 const screenBodyEl = document.getElementById("screenBody");
 function screenOverlayOpen() { return OVERLAY_ROUTES.includes(route); }
@@ -963,7 +963,6 @@ const resetButton = document.getElementById("resetButton");
 // 記録員バッジ（2026-08-09・EX-065）。画面の隅に常時出る世界観内UI。
 const recorderBadgeRoot = document.getElementById("recorderBadgeRoot");
 const recorderBadge = document.getElementById("recorderBadge");
-const recorderBadgeCard = document.getElementById("recorderBadgeCard");
 
 // 成長するのは育成stats（6種）のみ。性格値（memory/caution/courage/kindness/curiosity）は
 // 能力ではなく性格なので成長させない（2026-07-23決定。全員が同じ性格へ収束するのを防ぐ）。
@@ -1117,7 +1116,6 @@ document.addEventListener("compositionend", (e) => {
 });
 // バッジを開いているか／光らせるか。どちらも画面だけの一時状態で保存しない。
 // ★ 光る状態はオープニング再演出のために形だけ用意したもので、今はどこからも on にしていない。
-let recorderBadgeOpen = false;
 let recorderBadgeGlow = false;
 let mockWeather = null;  // Mock検証用: null の場合は totalExpeditions ベースで自動生成
 // Mock用：特殊裁定のフックを必ず引く（2026-10-14・EX-148）。時間加速と同じ扱いで、本番の値（hookChance）は変えない。
@@ -1874,6 +1872,7 @@ function restoreBoundRecord() {
   selectedObsHolders = state.selectedObsHolders ?? [];
   editingAdventurerId = null;
   bindRestoreConfirmOpen = false;
+  delete speechWindowPage["gameOverReception"]; // 戻った先でまた運営不能になったとき、会話を最初から読ませる（バッジが先に消えない。P-035）
   bindNoticeText = `${stampDateText(book.boundAt)}に綴じた記録まで戻った。`;
   route = "home";
   saveState();
@@ -1894,7 +1893,7 @@ function closeBindRestoreConfirm() {
 function setRoute(nextRoute) {
   route = nextRoute;
   editingAdventurerId = null;
-  recorderBadgeOpen = false; // 画面を移ったらバッジの紙片は閉じる（開いたまま居座らせない）
+  if (route !== "menu") bindNoticeText = null; // メニューを離れたら「綴じた／戻った」の一行は捨てる（P-035。居残らせない）
   roomMenu = null;
   roomNotice = ""; // ホームの窓の一言も、画面を移ったら捨てる（戻ってきたときに居残らせない）
   render();
@@ -2641,31 +2640,62 @@ function appointedDateText() {
   } catch (_) { return ""; }
 }
 
-function renderRecorderBadge() {
-  if (!recorderBadgeRoot || !recorderBadge || !recorderBadgeCard) return;
-  // 就任前（面接がまだ）はバッジそのものが存在しない。就任と同時に現れる。
-  const appointed = state.player?.interviewDone === true;
-  recorderBadgeRoot.hidden = !appointed;
-  if (!appointed) {
-    recorderBadgeOpen = false;
-    recorderBadgeCard.hidden = true;
-    return;
-  }
-  recorderBadge.classList.toggle("glowing", recorderBadgeGlow);
-  recorderBadge.setAttribute("aria-expanded", recorderBadgeOpen ? "true" : "false");
-  recorderBadgeCard.hidden = !recorderBadgeOpen;
-  if (!recorderBadgeOpen) return;
-  const dateText = appointedDateText();
-  recorderBadgeCard.innerHTML = `
-    <p class="recorder-badge-role">記録員</p>
-    <p class="recorder-badge-name">${escapeHtml(state.player?.name ?? "記録員")}</p>
-    <p class="recorder-badge-date">${dateText ? `就任　${escapeHtml(dateText)}` : ""}</p>
-  `;
+// ★ バッジを「持っているか」（P-035・仮・作者未確認）。持っているのは、面接を終えて就任してから、運営不能で受付嬢が
+//   「あ、記録員バッジは返却してくださいね。」（運営不能の最後の1ページ）を言うまで。
+//   - 面接の途中（バッジを見せる場面を含む）は持っていない：所持は面接の終わりで確定する（interviewBadgeHtml の注）。
+//   - 返却のあとは持っていない：言い終えたページを開いている間は出さない。ページは保存しない画面だけの状態なので、
+//     読み込み直すと会話が最初から始まり、バッジも最後のページまで戻る（会話をやり直す形）。
+//   ★ 持っていないあいだは、バッジも、システムメニューも、そこにある「記録を綴じる」も無い（綴じる入口はここだけ）。
+function hasRecorderBadge() {
+  if (state.player?.interviewDone !== true) return false;
+  if (state.gameOver && gameOverReceptionLast()) return false;
+  return true;
 }
 
+function renderRecorderBadge() {
+  if (!recorderBadgeRoot || !recorderBadge) return;
+  const held = hasRecorderBadge();
+  recorderBadgeRoot.hidden = !held;
+  if (!held) return;
+  recorderBadge.classList.toggle("glowing", recorderBadgeGlow);
+  recorderBadge.setAttribute("aria-expanded", route === "menu" ? "true" : "false");
+  // ホームの受付嬢の促し（bindPromptHtml）が出ているあいだ、ROOM_NEXT.nudgeMs（約8秒）たつと、バッジの縁取りがゆっくり明滅する
+  //   （P-035 追記2・仮・作者未確認。促しの文は場所を指さないので、どこで綴じるかをバッジで示す）。光だまりは部屋の中だけなので、バッジは縁取りの明滅だけ。
+  //   綴じたら止まる（促しが消える）。バッジを押す（ホームを離れる）と止まり、戻ると数え直す。1秒ごとの再描画で見る。
+  //   ★ `.glowing`（オープニング再演出の受け皿）とは別の class（.nudge）。
+  const prompting = route === "home" && bindPromptShowsPrompt();
+  clearTimeout(badgeNudgeTimer);
+  if (!prompting) badgeNudgeSince = null;
+  else if (badgeNudgeSince === null) badgeNudgeSince = Date.now();
+  const waited = prompting ? Date.now() - badgeNudgeSince : 0;
+  recorderBadge.classList.toggle("nudge", prompting && waited >= ROOM_NEXT.nudgeMs);
+  // 描き直しは遠征が出ているときしか1秒ごとに走らないので、時間が来たら自分で見に来る
+  if (prompting && waited < ROOM_NEXT.nudgeMs) badgeNudgeTimer = setTimeout(renderRecorderBadge, ROOM_NEXT.nudgeMs - waited + 30);
+}
+let badgeNudgeSince = null; // 促しが出始めた時刻。画面だけの一時状態で保存しない
+let badgeNudgeTimer = null;
+
+// 押すとシステムメニュー（重ね窓）が開く。開いているときにもう一度押すと閉じる（ホームへ戻る）。
 function toggleRecorderBadge() {
-  recorderBadgeOpen = !recorderBadgeOpen;
-  renderRecorderBadge();
+  if (!hasRecorderBadge()) return;
+  setRoute(route === "menu" ? "home" : "menu");
+}
+
+// システムメニュー（2026-12-04・P-035。★ 見出し・並びの文字は今ある語だけ。仮・作者未確認）
+//   中身は2つ：記録員の紙片（記録員／名前／就任日。以前バッジの下に開いていた紙片と同じ）と、記録を綴じる（手動セーブ）。
+//   ★ 「記録を綴じる」の入口はここだけ（ホームのペンの目次・ホームのカードからは外した）。綴じる処理（bindRecord）は変えていない。
+//   ★ いつでも綴じられる（CURRENT_SPEC「記録を綴じる」）。以前ホームのカードは最初の報告書を開くまで出さなかったが、メニューの項目は常に出す。
+function renderSystemMenu() {
+  const dateText = appointedDateText();
+  screenHost().innerHTML = `
+    <section class="card system-menu-slip">
+      <div class="card-body">
+        <p class="recorder-badge-role">記録員</p>
+        <p class="recorder-badge-name">${escapeHtml(state.player?.name ?? "記録員")}</p>
+        <p class="recorder-badge-date">${dateText ? `就任　${escapeHtml(dateText)}` : ""}</p>
+      </div>
+    </section>
+    ${bindCardHtml()}`;
 }
 
 // オープニング再演出用。★ 今は使わない（形だけ持たせておく）。
@@ -2678,6 +2708,7 @@ function render() {
   checkExpeditionCompletion();
   clearRecoveredInjuries(); // 回復はオフライン中も進む（絶対時刻で判定するため）
   settleMissingDeaths(); // 行方不明の期限切れ→死亡（EX-070。時計は遠征がある間だけ進んでいる）
+  if (route === "menu" && !hasRecorderBadge()) route = "home"; // バッジを持っていないあいだはメニューも開けない（P-035）
   renderRecorderBadge(); // ★ 面接のゲートより前に置く（就任前は非表示、就任と同時に出現）
 
   // オープニング面接が未完なら、他の画面より先に面接シーンを出す（ゲート）。
@@ -2701,7 +2732,8 @@ function render() {
     ecology: "生態目録",
     ledger: "帳簿",
     report: "報告書",
-    result: "帰還報告"
+    result: "帰還報告",
+    menu: "記録員"
   };
   viewTitle.textContent = titles[route] ?? "ギルド";
 
@@ -2715,6 +2747,7 @@ function render() {
   if (route === "ledger") renderLedger();
   if (route === "report") renderReportDetail(state.activeReportId);
   if (route === "result") renderResult(nextResultReportId());
+  if (route === "menu") renderSystemMenu();
 }
 
 // 重ね窓の開け閉め（P-033）。★ 窓の位置：PC は左の帯の右（本文の側）、スマホは上の帯の下。帯（題・記録員の印・メニュー）は窓に隠さない。
@@ -3202,11 +3235,18 @@ function gameOverLedgerHtml() {
 }
 
 // 運営不能の間の受付嬢の言葉（作者の稿）。1行＝会話の窓の1ページ。【主人公】はプレイヤー名（無記名は記録員）
-function gameOverReceptionWindowHtml() {
+function gameOverReceptionParagraphs() {
   const name = receptionTalkName();
-  const w = speechWindow("gameOverReception",
-    MONEY_RULES.texts.gameOverReceptionLines.map((line) => [escapeHtml(line.replaceAll("【主人公】", name))]));
+  return MONEY_RULES.texts.gameOverReceptionLines.map((line) => [escapeHtml(line.replaceAll("【主人公】", name))]);
+}
+function gameOverReceptionWindowHtml() {
+  const w = speechWindow("gameOverReception", gameOverReceptionParagraphs());
   return w.html + (w.last ? "" : w.more);
+}
+// 運営不能の受付嬢の言葉が、最後のページ（「あ、記録員バッジは返却してくださいね。」）まで進んだか。バッジの所持の判定に使う（P-035）
+function gameOverReceptionLast() {
+  const pages = speechWindowPages(gameOverReceptionParagraphs());
+  return (speechWindowPage["gameOverReception"] ?? 0) >= pages.length - 1;
 }
 
 // 運営不能（2026-09-23・EX-144）。★ 記録の終わり方の一つで、「負け」ではない（設計ページ）。
@@ -3255,22 +3295,38 @@ function moneyEventCardHtml() {
     </section>`;
 }
 
-// 綴じるカードを出す条件（bindCardHtml と、ホームの窓のペンの目次で同じ条件を使う）
+// 綴じるカードを出す条件。★ P-035：メニューの「記録を綴じる」は常に出す。この条件はホームの受付嬢の促し（bindPromptHtml）だけが使う
 function bindCardShown() {
   return state.reports.some((report) => report.opened) || readBoundBooks().length > 0;
 }
 
-function bindCardHtml() {
-  const books = readBoundBooks();
-  if (!bindCardShown()) return "";
-  const book = books[0] ?? null;
-  const unbound = book ? Math.max(0, state.reports.length - (book.meta?.reportCount ?? 0)) : 0;
-  // ① 受付嬢の促し。まだ一度も綴じていない間だけ出す。
-  const prompt = books.length === 0 ? `
+// ホームの受付嬢の促し（綴じる入口の外にある、文だけ）。★ P-035：綴じる入口はホームのカードから右上のバッジのメニューへ移した。
+//   促しの文は変えていない（場所を指す文ではない）。まだ一度も綴じていない間だけ。バッジを持っていないあいだ（綴じられない）は出さない。
+//   ほかに、綴じた・戻ったの一行（bindNoticeText）が残っているときも、この枠に出す（戻った先がホームなので）。
+function bindPromptShowsPrompt() {
+  return hasRecorderBadge() && bindCardShown() && readBoundBooks().length === 0;
+}
+function bindPromptHtml() {
+  if (!hasRecorderBadge()) return "";
+  const prompt = bindPromptShowsPrompt() ? `
         <div class="speech">
           最初の報告書、お疲れさまでした。記録は、区切りのいいところで綴じておくといいですよ。<br />
           綴じておけば、あとで何かあっても、そこまでは戻れますから。
         </div>` : "";
+  const notice = bindNoticeText ? `<p class="bind-notice">${escapeHtml(bindNoticeText)}</p>` : "";
+  if (!prompt && !notice) return "";
+  return `
+      <section class="card" id="bindPrompt">
+        <div class="card-body">${prompt}${notice}
+        </div>
+      </section>`;
+}
+
+// 記録を綴じる（システムメニューの中身。2026-12-04・P-035 でホームのカードから移した。綴じる処理・戻す処理は変えていない）
+function bindCardHtml() {
+  const books = readBoundBooks();
+  const book = books[0] ?? null;
+  const unbound = book ? Math.max(0, state.reports.length - (book.meta?.reportCount ?? 0)) : 0;
   // ③⑦ 記録係の行為なので地の文
   const notice = bindNoticeText ? `<p class="bind-notice">${escapeHtml(bindNoticeText)}</p>` : "";
   // ⑥ 戻す前の確認。★ 勝手に戻さない（「戻る／やめる」の2択を必ず出す）。
@@ -3290,7 +3346,7 @@ function bindCardHtml() {
               <h3>記録を綴じる</h3>
             </div>
             ${book ? `<span class="status-pill">最後に綴じた記録 ${escapeHtml(stampDateText(book.boundAt))}</span>` : ""}
-          </div>${prompt}
+          </div>
           ${notice}
           <p class="muted">区切りのいいところで綴じておけば、そこまで戻れる。</p>
           <div class="button-row">
@@ -3579,7 +3635,6 @@ const ROOM_MENUS = {
     { id: "roster", label: "名簿", act: () => setRoute("adventurers") }
   ],
   pen: [
-    { id: "bind", label: "記録を綴じる", show: () => bindCardShown(), act: () => document.getElementById("bindCard")?.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth", block: "start" }) },
     { id: "memo", label: "報告メモ", act: () => setRoute("observations") }
   ]
 };
@@ -4390,7 +4445,7 @@ function renderHome() {
         </div>
       </section>
     </div>
-    ${bindCardHtml()}
+    ${bindPromptHtml()}
     ${walletCardHtml()}
 
     ${expeditions.map(expeditionProgressHtml).join("")}
@@ -6025,7 +6080,7 @@ function renderReportDetail(reportId) {
 //   紙と打たれた文字と朱の判子。★ 見た目だけ（遊びの仕組み・データ・報告書の文面は変えない）。
 //   ★ Unity で UI は全面に差し替える前提（2026-09-21）。作り込みすぎない＝移るのは方向で、この実装ではない。
 //   ★ 画面ごとに足していく（PAPER_LOOK_ROUTES）。報告書を読む画面（段階1）→ 拠点＝home（段階2）→ 依頼掲示板＝quests → 帰還報告＝result → 冒険者名簿＝adventurers → 生態目録＝ecology → 報告メモ＝observations（EX-157）。
-const PAPER_LOOK_ROUTES = ["report", "home", "quests", "result", "adventurers", "ecology", "observations", "ledger"];
+const PAPER_LOOK_ROUTES = ["report", "home", "quests", "result", "adventurers", "ecology", "observations", "ledger", "menu"];
 
 // 封蝋（EX-159。2026-10-19 に朱の判子から替えた）。丸く垂れた蝋に、亀甲（六角）の押し跡。
 //   ★ 色は朱（インクの3色は崩さない。戦闘の朱と封蝋の朱は同じ色）。陰影は同じ朱の明暗だけで付ける。
@@ -11265,6 +11320,7 @@ resetButton.addEventListener("click", () => {
   // ★ 綴じた記録も消す（2026-09-21・EX-141）。残すと、面接からやり直した直後に**前の人生の記録へ戻れて**しまう。
   localStorage.removeItem(BOUND_STORAGE_KEY);
   bindNoticeText = null;
+  delete speechWindowPage["gameOverReception"]; // P-035
   bindRestoreConfirmOpen = false;
   state = createInitialState();
   selectedQuestId = null;

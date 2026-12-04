@@ -1353,18 +1353,30 @@ hr.soft {
   }
 }
 
-/* 押したときに出る小さな紙片。名前と就任日だけを載せる */
-.recorder-badge-card {
-  position: absolute;
-  right: 0;
-  top: calc(100% + 10px);
-  z-index: 40;
-  min-width: 210px;
-  padding: 14px 18px 16px;
+/* 促しのあとの目印（P-035 追記2・仮）。ホームの受付嬢の促しが出ているあいだ、約8秒たつとバッジの縁取りがゆっくり明滅する。
+   光だまりは部屋の中だけなので、バッジは縁取りの明滅だけ（周期は部屋の「次の物」と同じ約2.5秒）。★ .glowing（オープニング再演出の受け皿）とは別 */
+.recorder-badge.nudge {
+  border-color: var(--accent);
+  animation: recorder-badge-nudge 2.5s ease-in-out infinite;
+}
+
+@keyframes recorder-badge-nudge {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(224, 186, 117, 0); }
+  50% { box-shadow: 0 0 0 3px rgba(224, 186, 117, 0.85); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .recorder-badge.nudge {
+    animation: none;
+    box-shadow: 0 0 0 3px rgba(224, 186, 117, 0.85); /* 明滅せず、太い縁取りのまま */
+  }
+}
+
+/* システムメニューの紙片（P-035）。以前はバッジの下に開いていた小さな紙片で、いまは重ね窓の中に置く。名前と就任日だけを載せる */
+.system-menu-slip .card-body {
   background: var(--paper);
   color: var(--ink);
   border-radius: 10px;
-  box-shadow: 0 14px 28px var(--shadow);
 }
 
 .recorder-badge-role {

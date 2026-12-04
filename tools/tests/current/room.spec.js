@@ -127,7 +127,7 @@ test.describe("吹き出しの目次と帳簿（EX-161 段階2）", () => {
     await expect(page.locator(".room-bubble")).toHaveCount(0);
   });
 
-  test("ペン→記録を綴じる：報告書を開いたあとは目次に出て、綴じるカードまで動く", async ({ page }) => {
+  test("ペンの目次に「記録を綴じる」は無い：報告書を開いたあとも報告メモだけ。綴じる入口は右上のバッジのメニューだけ（P-035）", async ({ page }) => {
     const errors = await freshPage(page);
     await interview(page);
     await page.evaluate(() => {
@@ -136,11 +136,8 @@ test.describe("吹き出しの目次と帳簿（EX-161 段階2）", () => {
       state.reports.unshift(r); render();
     });
     await page.locator('[data-room-object="pen"]').click({ force: true });
-    await expect(page.locator(".room-bubble-item")).toHaveText(["記録を綴じる", "報告メモ"]);
-    await page.locator(".room-bubble-item", { hasText: "記録を綴じる" }).click();
-    await page.waitForTimeout(900);
-    await expect(page.locator(".room-bubble")).toHaveCount(0);
-    expect(await page.evaluate(() => { const r = document.getElementById("bindCard").getBoundingClientRect(); return r.top >= 0 && r.top < window.innerHeight; })).toBe(true);
+    await expect(page.locator(".room-bubble-item")).toHaveText(["報告メモ"]);
+    await expect(page.locator("#bindCard")).toHaveCount(0);
     expect(errors).toEqual([]);
   });
 
