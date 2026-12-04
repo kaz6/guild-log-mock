@@ -219,5 +219,33 @@ test.describe("立ち絵の出し方（P-037）", () => {
       await page.waitForTimeout(60);
     }
     expect(await face(page)).toBe("smile");
+    // フェードが終わって inline が外れたあとも、その顔が見えている（ほかは透明）
+    const op = (f) => frame(page).locator(`.interview-face[data-f='${f}']`).evaluate((e) => getComputedStyle(e).opacity);
+    await expect.poll(() => op("smile"), { timeout: 5000 }).toBe("1");
+    expect(await frame(page).locator(".interview-face[data-f='smile']").evaluate((e) => e.getAttribute("style") || "")).toBe("");
+    for (const f of ["a", "b", "c"]) expect(await op(f), f).toBe("0");
+  });
+
+  test("「最初に出るとき」の顔を表で変えると、ゲームの最初のページにその顔が出る。次のページからは口パクの a／b", async ({ page }) => {
+    await freshPage(page);
+    await putDev(page, { enter: { face: "think", out: 200, in: 300, overlap: false, gap: 0 } });
+    await expect(frame(page).locator(".interview-face")).toHaveCount(4);
+    expect(await face(page)).toBe("think");
+    await expect.poll(() => frame(page).locator(".interview-face[data-f='think']").evaluate((e) => getComputedStyle(e).opacity), { timeout: 5000 }).toBe("1");
+    // 同じページのまま描き直しても、その顔のまま
+    await page.evaluate(() => render());
+    expect(await face(page)).toBe("think");
+    await page.locator(".window-next").first().click();
+    expect(await face(page), "次のページ：口パク").toBe("a");
+    await expect.poll(() => face(page), { timeout: 3000 }).toBe("b");
+  });
+
+  test("動きを減らす設定でも、最初の顔は表のとおり（フェードだけしない）", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await freshPage(page);
+    await putDev(page, { enter: { face: "smile", out: 200, in: 250, overlap: false, gap: 0 } });
+    expect(await face(page)).toBe("smile");
+    await expect(frame(page)).not.toHaveAttribute("data-pf", /./);
+    expect(await frame(page).locator(".interview-face[data-f='smile']").evaluate((e) => getComputedStyle(e).opacity)).toBe("1");
   });
 });

@@ -261,7 +261,9 @@ button {
 }
 .interview-portrait[data-face="a"] .interview-face[data-f="a"],
 .interview-portrait[data-face="b"] .interview-face[data-f="b"],
-.interview-portrait[data-face="c"] .interview-face[data-f="c"] {
+.interview-portrait[data-face="c"] .interview-face[data-f="c"],
+.interview-portrait[data-face="smile"] .interview-face[data-f="smile"],
+.interview-portrait[data-face="think"] .interview-face[data-f="think"] {
   opacity: 1;
 }
 

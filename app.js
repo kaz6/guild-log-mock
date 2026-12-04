@@ -2897,8 +2897,11 @@ function interviewIsHired() {
   }
   return false;
 }
+let interviewEnterHeldKey = null; // 最初に出たときの「段:ページ」。そのページのあいだは、表の「最初に出るとき」の顔を出す（次のページから口パクの a／b）
+function interviewViewKey() { return `${interviewStep}:${speechWindowPage[`iv${interviewStep}`] ?? 0}`; }
 function interviewPortraitFace() {
   if (interviewIsHired()) return portraitFadeNow("hired").face;
+  if (interviewEnterHeldKey !== null && interviewEnterHeldKey === interviewViewKey()) return portraitFadeNow("enter").face;
   return interviewMouthOpenUntil > Date.now() ? "a" : "b";
 }
 let interviewShownFace = null;   // 前の描画で出していた顔（顔が変わるときの「前の顔」）。null＝まだ一度も出していない
@@ -2916,6 +2919,7 @@ function interviewPortraitHtml() {
     }, INTERVIEW_MOUTH_OPEN_MS);
   }
   interviewMouthViewKey = key;
+  if (interviewShownFace === null) interviewEnterHeldKey = key; // 最初に出す顔（動きを減らす設定のときも、顔は表のとおり）
   const face = interviewPortraitFace();
   const hired = interviewIsHired();
   // 顔が変わるとき（最初に出る／「合格です！」へ）だけフェードする。口パク（a⇔b）は即入れ替え。動きを減らす設定のときは全部即入れ替え
