@@ -152,24 +152,25 @@ test.describe("重ね窓（P-033）", () => {
     expect(errors).toEqual([]);
   });
 
-  test("スマホの幅：記録員の印を押すと、紙片は窓より手前に開く（窓が開いていても読める）", async ({ page }) => {
-    await page.setViewportSize({ width: 800, height: 844 }); // 帯が1段で低い幅（紙片が窓の頭へはみ出しやすい）
+  test("スマホの幅：窓が開いていても記録員の印を押すとメニューの窓に替わり、印は窓に隠れない（P-035）", async ({ page }) => {
+    await page.setViewportSize({ width: 800, height: 844 }); // 帯が1段で低い幅（窓が帯へはみ出しやすい）
     const errors = await freshPage(page);
     await interview(page);
     await page.locator('[data-room-object="board"]').click({ force: true });
     await page.waitForTimeout(300);
     await page.locator("#recorderBadge").click();
-    await page.waitForTimeout(200);
-    const hit = await page.evaluate(() => {
-      const c = document.getElementById("recorderBadgeCard");
-      if (!c || c.hidden) return ["hidden"];
-      const r = c.getBoundingClientRect();
+    await page.waitForTimeout(300);
+    expect(await page.evaluate(() => route)).toBe("menu");
+    const m = await page.evaluate(() => {
       const w = document.querySelector(".screen-window").getBoundingClientRect();
-      const probe = (x, y) => { const el = document.elementFromPoint(x, y); return el?.closest("#recorderBadgeCard") ? "card" : (el?.className || el?.tagName); };
-      return [probe(r.left + r.width / 2, r.top + 8), probe(r.left + r.width / 2, r.bottom - 8), r.bottom > w.top ? "はみ出す" : "はみ出さない"];
+      const b = document.getElementById("recorderBadge").getBoundingClientRect();
+      const hit = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+      return { badgeHit: !!hit?.closest("#recorderBadge"), wTop: w.top, badgeBottom: b.bottom, slip: !!document.querySelector("#screenBody .recorder-badge-name") };
     });
-    expect(hit[0], "紙片の上が窓に隠れている").toBe("card");
-    expect(hit[1], "紙片の下が窓に隠れている").toBe("card");
+    expect(m.badgeHit, "印が窓に隠れている").toBe(true);
+    expect(m.slip, "紙片がメニューの中にある").toBe(true);
+    await page.locator("#recorderBadge").click(); // もう一度押すと閉じる
+    expect(await page.evaluate(() => route)).toBe("home");
     expect(errors).toEqual([]);
   });
 
