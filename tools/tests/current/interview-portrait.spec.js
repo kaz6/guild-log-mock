@@ -45,7 +45,7 @@ test.describe("面接の受付嬢の立ち絵（P-023）", () => {
     const sizes = await page.locator(".interview-portrait .interview-face").evaluateAll((els) =>
       els.map((e) => ({ f: e.dataset.f, w: e.naturalWidth, h: e.naturalHeight, op: getComputedStyle(e).opacity })));
     expect(sizes.map((s) => s.f)).toEqual(FACES);
-    sizes.forEach((s) => { expect(s.w, `${s.f} の幅`).toBe(660); expect(s.h, `${s.f} の高さ`).toBe(888); });
+    sizes.forEach((s) => { expect(s.w, `${s.f} の幅`).toBe(820); expect(s.h, `${s.f} の高さ`).toBe(1412); });
     expect(await face(page)).toBe("b");
     expect(sizes.filter((s) => s.op === "1").map((s) => s.f), "見えているのは1枚だけ").toEqual(["b"]);
     // 基本の枠の「受付」の文字（::after）は立ち絵では出ない
@@ -126,8 +126,8 @@ test.describe("面接の受付嬢の立ち絵（P-023）", () => {
       const img = el.querySelector(".interview-face[data-f='b']").getBoundingClientRect();
       return { w: r.width, h: r.height, iw: img.width, ih: img.height };
     });
-    // 枠の比が絵の比（660:888）に合っている（contain で余白が出ない＝顔が切れも潰れもしない）
-    expect(Math.abs(box.w / box.h - 660 / 888)).toBeLessThan(0.02);
+    // 枠の比が絵の比（820:1412）に合っている（contain で余白が出ない＝顔が切れも潰れもしない）
+    expect(Math.abs(box.w / box.h - 820 / 1412)).toBeLessThan(0.02);
     expect(box.iw).toBeLessThanOrEqual(box.w + 1);
     expect(box.ih).toBeLessThanOrEqual(box.h + 1);
   });
