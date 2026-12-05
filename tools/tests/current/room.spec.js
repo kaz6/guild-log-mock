@@ -48,12 +48,12 @@ test.describe("ホームの窓（EX-161）", () => {
     // 本棚に枠（触れる物）が出る
     await expect(page.locator('button[data-room-object="shelf"]')).toHaveCount(1);
     await page.locator('[data-room-object="shelf"]').click({ force: true });
-    const viaShelf = await page.evaluate(() => ({ route, title: document.getElementById("viewTitle").textContent }));
+    const viaShelf = await page.evaluate(() => ({ route, screen: document.getElementById("screenBody").innerText.slice(0, 60), overlay: document.body.classList.contains("screen-open") }));
     expect(viaShelf.route).toBe("adventurers");
     await page.evaluate(() => setRoute("home"));
     await page.locator('[data-room-object="papers"]').click({ force: true });
     await page.locator(".room-bubble-item", { hasText: "名簿" }).click();
-    const viaPapers = await page.evaluate(() => ({ route, title: document.getElementById("viewTitle").textContent }));
+    const viaPapers = await page.evaluate(() => ({ route, screen: document.getElementById("screenBody").innerText.slice(0, 60), overlay: document.body.classList.contains("screen-open") }));
     expect(viaShelf).toEqual(viaPapers);
     expect(errors).toEqual([]);
   });
@@ -96,16 +96,17 @@ test.describe("吹き出しの目次と帳簿（EX-161 段階2）", () => {
     await page.evaluate(() => setRoute("home"));
     await page.locator('[data-room-object="papers"]').click({ force: true });
     await page.locator(".room-bubble-item", { hasText: "名簿" }).click();
-    const viaPapers = await page.evaluate(() => ({ route, title: document.getElementById("viewTitle").textContent }));
+    const viaPapers = await page.evaluate(() => ({ route, screen: document.getElementById("screenBody").innerText.slice(0, 60), overlay: document.body.classList.contains("screen-open") }));
     await page.evaluate(() => setRoute("home"));
     await page.locator('[data-room-object="shelf"]').click({ force: true }); // 2026-12-03・P-034：上のボタンをやめたので、本棚（もう1つの入り口）と同じ先かを見る
-    const viaShelf = await page.evaluate(() => ({ route, title: document.getElementById("viewTitle").textContent }));
+    const viaShelf = await page.evaluate(() => ({ route, screen: document.getElementById("screenBody").innerText.slice(0, 60), overlay: document.body.classList.contains("screen-open") }));
     expect(viaPapers).toEqual(viaShelf);
     await page.evaluate(() => { setRoute("home"); });
+    // ペンは吹き出しではなくシステムメニュー（重ね窓）を開く（P-038）。報告メモはその中
     await page.locator('[data-room-object="pen"]').click({ force: true });
-    // 綴じるカードは最初の報告書を開くまで出ない＝目次にも出さない
-    await expect(page.locator(".room-bubble-item")).toHaveText(["報告メモ"]);
-    await page.locator(".room-bubble-item", { hasText: "報告メモ" }).click();
+    await expect(page.locator(".room-bubble")).toHaveCount(0);
+    expect(await page.evaluate(() => route)).toBe("menu");
+    await page.locator("[data-system-menu-memo]").click();
     expect(await page.evaluate(() => route)).toBe("observations");
     expect(errors).toEqual([]);
   });
@@ -127,7 +128,7 @@ test.describe("吹き出しの目次と帳簿（EX-161 段階2）", () => {
     await expect(page.locator(".room-bubble")).toHaveCount(0);
   });
 
-  test("ペンの目次に「記録を綴じる」は無い：報告書を開いたあとも報告メモだけ。綴じる入口は右上のバッジのメニューだけ（P-035）", async ({ page }) => {
+  test("ペンの吹き出しは無い（P-038）：報告書を開いたあとも、ペンはメニューを開くだけ。綴じる入口はメニューの中だけ（P-035）", async ({ page }) => {
     const errors = await freshPage(page);
     await interview(page);
     await page.evaluate(() => {
@@ -135,9 +136,10 @@ test.describe("吹き出しの目次と帳簿（EX-161 段階2）", () => {
       r.id = "report_room_bind"; r.opened = true;
       state.reports.unshift(r); render();
     });
-    await page.locator('[data-room-object="pen"]').click({ force: true });
-    await expect(page.locator(".room-bubble-item")).toHaveText(["報告メモ"]);
     await expect(page.locator("#bindCard")).toHaveCount(0);
+    await page.locator('[data-room-object="pen"]').click({ force: true });
+    await expect(page.locator(".room-bubble")).toHaveCount(0);
+    await expect(page.locator("#screenBody #bindCard")).toHaveCount(1); // メニューの中にだけある
     expect(errors).toEqual([]);
   });
 
@@ -441,7 +443,8 @@ test.describe("ホームの背景（絵の層・P-015）", () => {
 
   test("横の画面：絵が切れない（幅いっぱいに全体が入る）。縮めも伸ばしもしない（比は 1368:677）", async ({ page }) => {
     const errors = await freshPage(page);
-    await page.setViewportSize({ width: 1280, height: 720 });
+    // 2026-12-05・P-038：左の帯（幅280）を消して本文が広がったので、高さ720だと上限（高さの70%）に先に当たる。幅いっぱいを見るため高さを上げた
+    await page.setViewportSize({ width: 1280, height: 900 });
     await interview(page);
     const s = await stageInfo(page);
     expect(s.scrollWidth, "横になぞる余地が無い（全体が入っている）").toBeLessThanOrEqual(s.clientWidth);
@@ -699,8 +702,8 @@ test.describe("ホームのパーツ（P-018）", () => {
     const pn = await at("pen");
     if (pn.inView) {
       await page.mouse.click(pn.x, pn.y);
-      await expect(page.locator(".room-bubble")).toHaveCount(1);
-      expect(await page.evaluate(() => roomMenu)).toBe("pen");
+      await expect(page.locator(".room-bubble")).toHaveCount(0); // P-038：ペンは吹き出しでなくメニューの窓
+      expect(await page.evaluate(() => route)).toBe("menu");
     }
     expect(errors).toEqual([]);
   });
@@ -1303,12 +1306,19 @@ test.describe("ホームの次に押す物の目印（P-032）", () => {
     expect(await page.evaluate(() => currentStickyNote()?.id)).toBe("firstCreature");
     expect(await nextIds(page)).toEqual(["book"]);
     expect(await pool(page)).toEqual({ on: true, target: "book" });
+    // ★ P-038：付箋が貼られていない段でも、最初の綴じの促し（報告書を開いたあと・まだ綴じていない）が出ているあいだはペンが次の物
+    //   （ここでは報告書を開いてあり、まだ綴じていない）。付箋の表の物（本・書類の山・掲示板）は強調されない
     await setEntry(page, ["形"]);
-    expect(await nextIds(page)).toEqual([]);
-    expect(await pool(page)).toEqual({ on: false, target: "" });
+    expect(await nextIds(page)).toEqual(["pen"]);
+    expect(await pool(page)).toEqual({ on: true, target: "pen" });
     await setEntry(page, AXES7);
     expect(await nextIds(page)).toEqual(["book"]);
     await setEntry(page, AXES7, true);
+    expect(await nextIds(page)).toEqual(["pen"]);
+    expect(await pool(page)).toEqual({ on: true, target: "pen" });
+    // 綴じると促しが消え、付箋の段も無いので強調なし
+    await page.evaluate(() => { bindRecord(); });
+    await page.waitForTimeout(100);
     expect(await nextIds(page)).toEqual([]);
     expect(await pool(page)).toEqual({ on: false, target: "" });
     expect(errors.filter((x) => !/favicon/.test(x))).toEqual([]);

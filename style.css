@@ -45,54 +45,8 @@ button {
 
 .app-shell {
   display: grid;
-  grid-template-columns: 280px minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr); /* 2026-12-05・P-038：左の帯（サイドバー）を消したので1列 */
   min-height: 100vh;
-}
-
-.sidebar {
-  padding: 28px 22px;
-  border-right: 1px solid var(--line);
-  background: rgba(21, 16, 13, 0.88);
-  backdrop-filter: blur(10px);
-}
-
-.brand {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-  margin-bottom: 30px;
-}
-
-.brand-mark {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 14px;
-  color: var(--ink);
-  background: linear-gradient(135deg, var(--accent-2), var(--accent));
-  box-shadow: 0 10px 24px var(--shadow);
-}
-
-.brand h1 {
-  margin: 0;
-  font-size: 18px;
-  letter-spacing: 0.04em;
-  white-space: nowrap; /* P-031：右端に記録員バッジが入っても題を折り返さない */
-}
-
-.brand p {
-  margin: 4px 0 0;
-  color: var(--muted);
-  font-size: 12px;
-}
-
-/* 配信された app.js の版（2026-09-18・EX-136）。★ 実機で「新しい版が来ているか」を
-   目で確かめるためだけの表示で、file:// では何も出ない（版が取れないため）。
-   中身は index.html の読み込み側が入れる（ETag か Last-Modified の末尾12文字）。 */
-.asset-version {
-  opacity: 0.55;
-  font-variant-numeric: tabular-nums;
 }
 
 .primary-button,
@@ -113,14 +67,6 @@ button {
   transform: translateY(-1px);
 }
 
-.sidebar-note {
-  margin-top: 28px;
-  padding: 16px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: rgba(255, 238, 205, 0.06);
-}
-
 .label,
 .eyebrow,
 .meta-label {
@@ -131,28 +77,9 @@ button {
   text-transform: uppercase;
 }
 
-.sidebar-note p {
-  margin: 8px 0 0;
-  color: var(--muted);
-  line-height: 1.7;
-}
-
 .main-panel {
   min-width: 0;
   padding: 28px;
-}
-
-.topbar {
-  display: flex;
-  justify-content: space-between;
-  gap: 16px;
-  align-items: center;
-  margin-bottom: 22px;
-}
-
-.topbar h2 {
-  margin: 4px 0 0;
-  font-size: 30px;
 }
 
 .eyebrow {
@@ -1188,19 +1115,6 @@ hr.soft {
     grid-template-columns: 1fr;
   }
 
-  .sidebar {
-    position: sticky;
-    top: 0;
-    z-index: 3;
-    border-right: 0;
-    border-bottom: 1px solid var(--line);
-  }
-
-  /* 2026-12-03・P-034：上のボタンをやめたので、帯（題・記録員の印）の下の余白を詰める */
-  .brand {
-    margin-bottom: 0;
-  }
-
   .grid-2,
   .grid-3,
   .reception {
@@ -1220,44 +1134,9 @@ hr.soft {
 }
 
 @media (max-width: 640px) {
-  .main-panel,
-  .sidebar {
+  .main-panel {
     padding: 18px;
   }
-
-  .topbar {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-
-  .sidebar-note {
-    display: none;
-  }
-
-  .sidebar {
-    padding: 12px 18px;
-  }
-
-  .brand-mark {
-    width: 36px;
-    height: 36px;
-    border-radius: 11px;
-  }
-
-  .recorder-badge {
-    width: 36px;
-    height: 36px;
-  }
-
-  .brand h1 {
-    font-size: 16px;
-  }
-
-  .brand p {
-    font-size: 11px;
-    margin-top: 2px;
-  }
-
 }
 
 /* ハイライトボックス */
@@ -1277,43 +1156,8 @@ hr.soft {
   font-style: italic;
 }
 
-/* 記録員バッジ（2026-08-09・EX-065）
-   ★ 静かな見た目にする。数字も未読件数も光る通知も付けない（急かす表示にしない方針）。
-   ★ 「光る」のはオープニング再演出のときだけで、今はどこからも .glowing を付けていない。 */
-.recorder-badge-root {
-  /* 題の帯（.brand）の右端に置く。P-031：左下の浮きをやめた（本文に重なるため） */
-  position: relative;
-  margin-left: auto;
-  flex: none;
-}
-
-.recorder-badge-root[hidden] {
-  display: none;
-}
-
-.recorder-badge {
-  display: block;
-  width: 32px;
-  height: 32px;
-  padding: 0;
-  border: 1px solid var(--line);
-  border-radius: 50%;
-  background: rgba(21, 16, 13, 0.9);
-  overflow: hidden;
-  transition: border-color 0.2s ease;
-}
-
-.recorder-badge:hover {
-  border-color: rgba(255, 238, 205, 0.32);
-}
-
-.recorder-badge-img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
+/* 記録員バッジ（2026-08-09・EX-065）。2026-12-05・P-038：画面上のバッジ（丸い印）は消した。入口は部屋のペン→システムメニュー。
+   （面接でバッジを渡す場面の絵 .interview-badge と、メニューの紙片は残る） */
 /* 面接でバッジを渡す場面の絵（EX-162・仮）。文字の入った丸いバッジ。将来ギルドの紋に差し替える */
 .interview-badge {
   width: 96px;
@@ -1339,43 +1183,6 @@ hr.soft {
   color: var(--accent-2);
   font-size: 13px;
   letter-spacing: 0.2em;
-}
-
-/* 再演出用。押せることを意識させるだけで、内容は変えない */
-.recorder-badge.glowing {
-  border-color: var(--accent);
-  animation: recorder-badge-glow 2.4s ease-in-out infinite;
-}
-
-@keyframes recorder-badge-glow {
-  0%, 100% { box-shadow: 0 0 0 rgba(224, 186, 117, 0); }
-  50% { box-shadow: 0 0 14px rgba(224, 186, 117, 0.45); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .recorder-badge.glowing {
-    animation: none;
-    box-shadow: 0 0 12px rgba(224, 186, 117, 0.4);
-  }
-}
-
-/* 促しのあとの目印（P-035 追記2・仮）。ホームの受付嬢の促しが出ているあいだ、約8秒たつとバッジの縁取りがゆっくり明滅する。
-   光だまりは部屋の中だけなので、バッジは縁取りの明滅だけ（周期は部屋の「次の物」と同じ約2.5秒）。★ .glowing（オープニング再演出の受け皿）とは別 */
-.recorder-badge.nudge {
-  border-color: var(--accent);
-  animation: recorder-badge-nudge 2.5s ease-in-out infinite;
-}
-
-@keyframes recorder-badge-nudge {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(224, 186, 117, 0); }
-  50% { box-shadow: 0 0 0 3px rgba(224, 186, 117, 0.85); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .recorder-badge.nudge {
-    animation: none;
-    box-shadow: 0 0 0 3px rgba(224, 186, 117, 0.85); /* 明滅せず、太い縁取りのまま */
-  }
 }
 
 /* システムメニューの紙片（P-035）。以前はバッジの下に開いていた小さな紙片で、いまは重ね窓の中に置く。名前と就任日だけを載せる */
@@ -1549,22 +1356,13 @@ body[data-look="paper"] {
   background: var(--paper-bg);
 }
 
-/* 枠（サイドバー・上の帯）も紙の色にそろえる。ボタンは見本の「報告書／拠点」の札に寄せる */
-body[data-look="paper"] .sidebar { background: #cfc3aa; border-color: var(--paper-rule); backdrop-filter: none; }
-body[data-look="paper"] .brand-mark { color: var(--paper-sheet); background: var(--paper-ink); box-shadow: none; }
-body[data-look="paper"] .brand p,
-body[data-look="paper"] .asset-version { color: var(--paper-soft); }
-body[data-look="paper"] .sidebar-note { background: rgba(255, 255, 255, .3); border-color: var(--paper-rule); border-radius: 3px; }
-body[data-look="paper"] .sidebar-note p { color: var(--paper-soft); }
+/* ボタンは見本の「報告書／拠点」の札に寄せる（2026-12-05・P-038：サイドバー・上の帯は消した） */
 body[data-look="paper"] .label,
 body[data-look="paper"] .eyebrow,
 body[data-look="paper"] .meta-label { color: var(--paper-soft); }
-body[data-look="paper"] .topbar h2 { color: var(--paper-ink); font-weight: 600; letter-spacing: .15em; }
 body[data-look="paper"] .ghost-button { color: var(--paper-ink); border-color: var(--paper-soft); border-radius: 3px; }
 body[data-look="paper"] .primary-button { color: var(--paper-sheet); background: var(--paper-ink); border-radius: 3px; font-weight: 600; letter-spacing: .1em; }
 body[data-look="paper"] .secondary-button { color: var(--paper-ink); background: transparent; border: 1px solid var(--paper-soft); border-radius: 3px; }
-body[data-look="paper"] .recorder-badge { background: var(--paper-sheet); border-color: var(--paper-rule); }
-body[data-look="paper"] .recorder-badge:hover { border-color: var(--paper-soft); }
 
 /* 報告書を読む画面（紙の1枚） */
 .paper-sheet {
@@ -1826,6 +1624,9 @@ body[data-look="paper"] .memo-text { color: var(--paper-ink); }
 /* 開発用（?dev=1 のときだけ出る）：季節と時刻を変える */
 .room-dev { display: flex; flex-wrap: wrap; gap: 6px 14px; padding: 8px; font-size: 13px; color: var(--paper-ink, #2b2620); background: var(--paper-sheet, #f3ecdc); border-top: 1px solid var(--paper-ink, #2b2620); }
 .room-dev-row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+/* 道具の並びの最後の1行：左に Mock初期化、右の端に配信された版（P-038。以前は画面左上の帯にあった） */
+.room-dev-foot { flex: 1 0 100%; justify-content: space-between; }
+.room-dev-version { opacity: .6; font-variant-numeric: tabular-nums; }
 .room-dev-btn { min-height: 36px; padding: 4px 12px; font: inherit; color: var(--paper-ink, #2b2620); background: none; border: 1px solid var(--paper-ink, #2b2620); cursor: pointer; }
 .room-dev-btn[aria-pressed="true"] { color: var(--paper-sheet, #f3ecdc); background: var(--paper-ink, #2b2620); }
 .room-dev-hour { width: 160px; }
@@ -1861,14 +1662,13 @@ body[data-look="paper"] .memo-text { color: var(--paper-ink); }
 
 /* ── 重ね窓（2026-12-03・P-033。★ 大きさ・色・出方は仮＝作者未確認）──────────────────────────────
    ホーム以外の画面を、部屋の絵の上に重ねて開く。窓の中だけを下へ送れる。PC は中央の窓、スマホは画面の下から上がる窓（高さは画面の約8割）。
-   位置（--ov-top／--ov-left）は app.js の syncScreenOverlay が決める＝帯（題・記録員の印・メニュー）を隠さない。 */
-.screen-overlay { position: fixed; z-index: 30; top: var(--ov-top, 0); left: var(--ov-left, 0); right: 0; bottom: 0; display: flex; align-items: center; justify-content: center; background: rgba(20, 15, 10, .5); }
+   2026-12-05・P-038：帯を消したので窓は画面いっぱいの上（top 0・left 0）から。 */
+.screen-overlay { position: fixed; z-index: 30; top: 0; left: 0; right: 0; bottom: 0; display: flex; align-items: center; justify-content: center; background: rgba(20, 15, 10, .5); }
 .screen-overlay[hidden] { display: none; }
 .screen-window { position: relative; width: min(880px, calc(100% - 96px)); max-height: calc(100% - 48px); display: flex; flex-direction: column; background: var(--paper-bg, #d9cfba); border: 1px solid var(--paper-rule, #cdbf9f); border-radius: 4px; box-shadow: 0 18px 48px rgba(0, 0, 0, .45); }
 .screen-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 46px 18px 22px; align-content: start; grid-auto-rows: max-content; }
 .screen-close { position: absolute; top: 6px; right: 8px; z-index: 2; width: 36px; height: 36px; padding: 0; border: 1px solid var(--paper-soft, #6d6355); border-radius: 50%; background: var(--paper-sheet, #f3ecdc); color: var(--paper-ink, #2b2620); font-size: 22px; line-height: 1; }
 body.screen-open { overflow: hidden; }
-body.screen-open .sidebar { z-index: 31; } /* 記録員の印の紙片（帯の中・z 40）が、窓（z 30）より手前に開くように。スマホでは帯が上に積まれ、紙片が窓の頭へはみ出す */
 @media (max-width: 980px) {
   .screen-overlay { align-items: flex-end; }
   .screen-window { width: 100%; height: 80vh; max-height: 100%; border-radius: 12px 12px 0 0; border-bottom: 0; }

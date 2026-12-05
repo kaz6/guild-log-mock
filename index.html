@@ -10,43 +10,10 @@
 </head>
 <body>
   <div class="app-shell">
-    <aside class="sidebar">
-      <div class="brand">
-        <div class="brand-mark">✦</div>
-        <div>
-          <h1>遠征ギルドログ</h1>
-          <p data-dev-only hidden>HTML Mock v0.1.2 <span id="assetVersion" class="asset-version"></span></p>
-        </div>
-          <!-- 記録員バッジ（2026-08-09・EX-065。2026-12-03・P-031 で左下の浮きから題の帯の端へ移した）。
-               ★ 持っているあいだだけ出す（面接を終えて就任してから、運営不能で返却するまで。2026-12-04・P-035）。
-               押すとシステムメニュー（重ね窓）が開く：記録員の紙片（名前と就任の日付）と「記録を綴じる」。数字も通知も付けない。 -->
-          <div id="recorderBadgeRoot" class="recorder-badge-root" hidden>
-            <button id="recorderBadge" class="recorder-badge" type="button" aria-label="記録員バッジ" aria-expanded="false">
-              <img class="recorder-badge-img" src="assets/icons/recorder-badge.png" alt="" width="256" height="256" />
-            </button>
-          </div>
-      </div>
-
-      <!-- 2026-12-03・P-034：上の5つの切り替えボタン（ギルド・依頼掲示板・冒険者名簿・報告メモ・生態目録）をやめた。
-           入り口は部屋の物（掲示板・本棚・本・書類・ペン）。ホームへ戻るのは窓の × ／ 窓の外 ／ Esc。 -->
-
-      <div class="sidebar-note" data-dev-only hidden>
-        <span class="label">今回の検証</span>
-        <p>同じ依頼でも変化する報告書を読む</p>
-      </div>
-    </aside>
-
+    <!-- 2026-12-05・P-038：画面上の帯（✦・題・記録員バッジ）と、帯にしか無かった表示（画面の題・「Record Keeper Desk」・「今回の検証」の注記・
+         ?dev=1 の版と Mock初期化）を消した。画面は部屋の絵だけ。システムメニューの入口は部屋のペン。
+         ★ ?dev=1 の版の表示と Mock初期化は、ホームの下の道具の並び（app.js の room-dev）に移した。 -->
     <main class="main-panel">
-      <header class="topbar">
-        <div>
-          <p class="eyebrow">Record Keeper Desk</p>
-          <h2 id="viewTitle">ギルド</h2>
-        </div>
-        <div class="topbar-actions">
-          <button id="resetButton" class="ghost-button" data-dev-only hidden>Mock初期化</button>
-        </div>
-      </header>
-
       <section id="app" class="content" aria-live="polite"></section>
 
       <!-- 重ね窓（2026-12-03・P-033）。ホーム以外の画面を、部屋の絵の上に重ねて開く。★ #app の外に置く（ホームは1秒ごとに描き直されるため）。閉じる＝setRoute("home")。 -->
@@ -128,10 +95,10 @@
         var css = stamped.pop();
         var style = document.getElementById("mainStyle");
         if (style && css !== STYLE) style.href = css;
-        // 画面に出す版は app.js のもの（★ 実機で「新しい版が来ているか」を目で確かめるため）
+        // 画面に出す版は app.js のもの（★ 実機で「新しい版が来ているか」を目で確かめるため）。
+        // 2026-12-05・P-038：帯を消したので、版は <html data-asset-version> に置き、?dev=1 のホームの下の道具の並びが読む
         var appSrc = stamped[stamped.length - 1];
-        var mark = document.getElementById("assetVersion");
-        if (mark && appSrc.indexOf("?v=") >= 0) mark.textContent = "版 " + appSrc.split("?v=")[1];
+        if (appSrc.indexOf("?v=") >= 0) document.documentElement.setAttribute("data-asset-version", appSrc.split("?v=")[1]);
         inject(stamped);
       }, function () {
         inject(FILES);

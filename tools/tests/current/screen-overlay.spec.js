@@ -1,5 +1,5 @@
 // 重ね窓（2026-12-03・P-033）。ホーム以外の画面は、部屋の絵の上に重ねる窓で開く。閉じると部屋に戻る。
-// ★ 窓の大きさ・色・出方は仮＝作者未確認。ここで見るのは「開く／閉じる／部屋が残る／帯を隠さない」。画面の中身は見ない（変えていない）。
+// ★ 窓の大きさ・色・出方は仮＝作者未確認。ここで見るのは「開く／閉じる／部屋が残る」（2026-12-05・P-038：帯を消したので、帯を隠さない検査は要らなくなった）。画面の中身は見ない（変えていない）。
 const { test, expect } = require("@playwright/test");
 const { freshPage, interview, seedClearedQuests } = require("../helpers/app");
 
@@ -38,11 +38,13 @@ test.describe("重ね窓（P-033）", () => {
     expect(errors).toEqual([]);
   });
 
-  test("ペンの目次の「報告メモ」・書類の「帳簿」「名簿」も窓で開く", async ({ page }) => {
+  test("ペン→システムメニューの「報告メモ」・書類の「帳簿」「名簿」も窓で開く（ペンはメニューの窓を開く＝P-038）", async ({ page }) => {
     const errors = await freshPage(page);
     await interview(page);
     await page.locator('[data-room-object="pen"]').click({ force: true });
-    await page.locator(".room-bubble-item", { hasText: "報告メモ" }).click();
+    expect(await page.evaluate(() => route)).toBe("menu");
+    await expect(overlay(page)).toBeVisible();
+    await page.locator("[data-system-menu-memo]").click();
     expect(await page.evaluate(() => route)).toBe("observations");
     await expect(overlay(page)).toBeVisible();
     await page.locator("#screenClose").click();
@@ -152,29 +154,26 @@ test.describe("重ね窓（P-033）", () => {
     expect(errors).toEqual([]);
   });
 
-  test("スマホの幅：窓が開いていても記録員の印を押すとメニューの窓に替わり、印は窓に隠れない（P-035）", async ({ page }) => {
-    await page.setViewportSize({ width: 800, height: 844 }); // 帯が1段で低い幅（窓が帯へはみ出しやすい）
+  test("窓が開いていても、ペンは窓の下になる＝メニューへは窓を閉じてから（帯もバッジも無い。P-038）", async ({ page }) => {
+    await page.setViewportSize({ width: 800, height: 844 });
     const errors = await freshPage(page);
     await interview(page);
     await page.locator('[data-room-object="board"]').click({ force: true });
     await page.waitForTimeout(300);
-    await page.locator("#recorderBadge").click();
+    expect(await page.evaluate(() => document.querySelectorAll("#recorderBadge, .sidebar, .topbar").length)).toBe(0);
+    // 窓の外（暗い所）を押すと閉じて、ペンを押すとメニューの窓が開く
+    await page.mouse.click(5, 5);
+    expect(await page.evaluate(() => route)).toBe("home");
+    await page.locator('[data-room-object="pen"]').click({ force: true });
     await page.waitForTimeout(300);
     expect(await page.evaluate(() => route)).toBe("menu");
-    const m = await page.evaluate(() => {
-      const w = document.querySelector(".screen-window").getBoundingClientRect();
-      const b = document.getElementById("recorderBadge").getBoundingClientRect();
-      const hit = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
-      return { badgeHit: !!hit?.closest("#recorderBadge"), wTop: w.top, badgeBottom: b.bottom, slip: !!document.querySelector("#screenBody .recorder-badge-name") };
-    });
-    expect(m.badgeHit, "印が窓に隠れている").toBe(true);
-    expect(m.slip, "紙片がメニューの中にある").toBe(true);
-    await page.locator("#recorderBadge").click(); // もう一度押すと閉じる
+    expect(await page.evaluate(() => !!document.querySelector("#screenBody .recorder-badge-name"))).toBe(true); // 紙片がメニューの中にある
+    await page.locator("#screenClose").click();
     expect(await page.evaluate(() => route)).toBe("home");
     expect(errors).toEqual([]);
   });
 
-  test("スマホの幅：窓は画面の下から出て高さは約8割。上の帯（題・記録員の印）は隠さない", async ({ page }) => {
+  test("スマホの幅：窓は画面の下から出て高さは約8割。帯が無いので窓の上は部屋が見える", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     const errors = await freshPage(page);
     await interview(page);
@@ -182,16 +181,12 @@ test.describe("重ね窓（P-033）", () => {
     await page.waitForTimeout(400);
     const m = await page.evaluate(() => {
       const w = document.querySelector(".screen-window").getBoundingClientRect();
-      const side = document.querySelector(".sidebar").getBoundingClientRect();
-      const b = document.getElementById("recorderBadge").getBoundingClientRect();
-      const hit = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
-      return { wTop: w.top, wBottom: w.bottom, wH: w.height, vh: window.innerHeight, sideBottom: side.bottom, badgeHit: !!hit?.closest("#recorderBadge") };
+      return { wTop: w.top, wBottom: w.bottom, wH: w.height, vh: window.innerHeight };
     });
     expect(m.wBottom).toBeCloseTo(m.vh, 0);                    // 下の端に付く
     expect(m.wH / m.vh).toBeGreaterThan(0.7);                  // 高さは画面の約8割
     expect(m.wH / m.vh).toBeLessThan(0.9);
-    expect(m.wTop).toBeGreaterThanOrEqual(m.sideBottom - 1);   // 上の帯に重ならない
-    expect(m.badgeHit, "記録員の印が窓に隠れていない").toBe(true);
+    expect(m.wTop, "窓の上に部屋が見える").toBeGreaterThan(40);
     // 窓の中だけが下へ送れる（ページは動かない）
     expect(await page.evaluate(() => { const b = document.getElementById("screenBody"); return b.scrollHeight > b.clientHeight; })).toBe(true);
     expect(errors).toEqual([]);
@@ -221,7 +216,7 @@ test.describe("重ね窓（P-033）", () => {
     expect(errors).toEqual([]);
   });
 
-  test("PC の幅：窓は本文の側の真ん中。左の帯は隠さない", async ({ page }) => {
+  test("PC の幅：窓は画面の真ん中（左の帯が無いので、横は画面全体の真ん中）", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     const errors = await freshPage(page);
     await interview(page);
@@ -229,17 +224,13 @@ test.describe("重ね窓（P-033）", () => {
     await page.waitForTimeout(400);
     const m = await page.evaluate(() => {
       const w = document.querySelector(".screen-window").getBoundingClientRect();
-      const side = document.querySelector(".sidebar").getBoundingClientRect();
-      const b = document.getElementById("recorderBadge").getBoundingClientRect();
-      const hit = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
-      return { wL: w.left, wR: w.right, wT: w.top, wB: w.bottom, sideR: side.right, vw: window.innerWidth, vh: window.innerHeight, badgeHit: !!hit?.closest("#recorderBadge") };
+      return { wL: w.left, wR: w.right, wT: w.top, wB: w.bottom, vw: window.innerWidth, vh: window.innerHeight };
     });
-    expect(m.wL).toBeGreaterThanOrEqual(m.sideR);
+    expect(m.wL).toBeGreaterThanOrEqual(0);
     expect(m.wR).toBeLessThanOrEqual(m.vw);
     expect(m.wT).toBeGreaterThan(0);
     expect(m.wB).toBeLessThan(m.vh);
-    expect(Math.abs((m.wL + m.wR) / 2 - (m.sideR + m.vw) / 2)).toBeLessThan(2); // 本文の側の真ん中
-    expect(m.badgeHit).toBe(true);
+    expect(Math.abs((m.wL + m.wR) / 2 - m.vw / 2)).toBeLessThan(2); // 画面の真ん中
     expect(errors).toEqual([]);
   });
 });
