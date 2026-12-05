@@ -953,16 +953,13 @@ const app = document.getElementById("app");
 //   ★ 各画面の描画は `screenHost()` に書く（窓が開いていれば #screenBody・開いていなければ #app）。画面の中身・route・setRoute の使い方は変えない。
 //   ★ 窓が開いているあいだ、下のホームは部屋だけを残す（renderHome の先頭）。ホームの下の札・カード類を二重に持たない。閉じるとホームの全体が戻る。
 //   閉じる：右上の × ／ 窓の外（暗い所）／ Esc。どれも setRoute("home")。
-const OVERLAY_ROUTES = ["quests", "adventurers", "observations", "ecology", "ledger", "report", "result", "menu"]; // menu＝システムメニュー（P-035。右上の記録員バッジから開く）
+const OVERLAY_ROUTES = ["quests", "adventurers", "observations", "ecology", "ledger", "report", "result", "menu"]; // menu＝システムメニュー（P-035。P-038 から入口は部屋のペン）
 const screenOverlayEl = document.getElementById("screenOverlay");
 const screenBodyEl = document.getElementById("screenBody");
 function screenOverlayOpen() { return OVERLAY_ROUTES.includes(route); }
 function screenHost() { return screenOverlayOpen() ? screenBodyEl : app; }
-const viewTitle = document.getElementById("viewTitle");
-const resetButton = document.getElementById("resetButton");
-// 記録員バッジ（2026-08-09・EX-065）。画面の隅に常時出る世界観内UI。
-const recorderBadgeRoot = document.getElementById("recorderBadgeRoot");
-const recorderBadge = document.getElementById("recorderBadge");
+// 2026-12-05・P-038：画面上の帯（✦・題・記録員バッジ）を消した。画面の題（viewTitle）も、バッジ（recorderBadge）も、Mock初期化のボタンも画面には無い。
+//   バッジの入口は部屋のペン（→システムメニュー）。Mock初期化は ?dev=1 のホームの下の道具の並び（resetMockData）。
 
 // 成長するのは育成stats（6種）のみ。性格値（memory/caution/courage/kindness/curiosity）は
 // 能力ではなく性格なので成長させない（2026-07-23決定。全員が同じ性格へ収束するのを防ぐ）。
@@ -1114,9 +1111,6 @@ document.addEventListener("input", (e) => {
 document.addEventListener("compositionend", (e) => {
   if (e.target?.dataset?.charLimit) enforceCharLimit(e.target);
 });
-// バッジを開いているか／光らせるか。どちらも画面だけの一時状態で保存しない。
-// ★ 光る状態はオープニング再演出のために形だけ用意したもので、今はどこからも on にしていない。
-let recorderBadgeGlow = false;
 let mockWeather = null;  // Mock検証用: null の場合は totalExpeditions ベースで自動生成
 // Mock用：特殊裁定のフックを必ず引く（2026-10-14・EX-148）。時間加速と同じ扱いで、本番の値（hookChance）は変えない。
 //   ミナ①の取引は1周に0.13回しか成立せず、実機で遊んでも出会えないため。出発時に遠征へ書く（報告書の乱数と同じく出発時に確定）。
@@ -2652,64 +2646,39 @@ function hasRecorderBadge() {
   return true;
 }
 
-function renderRecorderBadge() {
-  if (!recorderBadgeRoot || !recorderBadge) return;
-  const held = hasRecorderBadge();
-  recorderBadgeRoot.hidden = !held;
-  if (!held) return;
-  recorderBadge.classList.toggle("glowing", recorderBadgeGlow);
-  recorderBadge.setAttribute("aria-expanded", route === "menu" ? "true" : "false");
-  // ホームの受付嬢の促し（bindPromptHtml）が出ているあいだ、ROOM_NEXT.nudgeMs（約8秒）たつと、バッジの縁取りがゆっくり明滅する
-  //   （P-035 追記2・仮・作者未確認。促しの文は場所を指さないので、どこで綴じるかをバッジで示す）。光だまりは部屋の中だけなので、バッジは縁取りの明滅だけ。
-  //   綴じたら止まる（促しが消える）。バッジを押す（ホームを離れる）と止まり、戻ると数え直す。1秒ごとの再描画で見る。
-  //   ★ `.glowing`（オープニング再演出の受け皿）とは別の class（.nudge）。
-  const prompting = route === "home" && bindPromptShowsPrompt();
-  clearTimeout(badgeNudgeTimer);
-  if (!prompting) badgeNudgeSince = null;
-  else if (badgeNudgeSince === null) badgeNudgeSince = Date.now();
-  const waited = prompting ? Date.now() - badgeNudgeSince : 0;
-  recorderBadge.classList.toggle("nudge", prompting && waited >= ROOM_NEXT.nudgeMs);
-  // 描き直しは遠征が出ているときしか1秒ごとに走らないので、時間が来たら自分で見に来る
-  if (prompting && waited < ROOM_NEXT.nudgeMs) badgeNudgeTimer = setTimeout(renderRecorderBadge, ROOM_NEXT.nudgeMs - waited + 30);
-}
-let badgeNudgeSince = null; // 促しが出始めた時刻。画面だけの一時状態で保存しない
-let badgeNudgeTimer = null;
-
-// 押すとシステムメニュー（重ね窓）が開く。開いているときにもう一度押すと閉じる（ホームへ戻る）。
-function toggleRecorderBadge() {
-  if (!hasRecorderBadge()) return;
-  setRoute(route === "menu" ? "home" : "menu");
-}
-
 // システムメニュー（2026-12-04・P-035。★ 見出し・並びの文字は今ある語だけ。仮・作者未確認）
 //   中身は2つ：記録員の紙片（記録員／名前／就任日。以前バッジの下に開いていた紙片と同じ）と、記録を綴じる（手動セーブ）。
 //   ★ 「記録を綴じる」の入口はここだけ（ホームのペンの目次・ホームのカードからは外した）。綴じる処理（bindRecord）は変えていない。
 //   ★ いつでも綴じられる（CURRENT_SPEC「記録を綴じる」）。以前ホームのカードは最初の報告書を開くまで出さなかったが、メニューの項目は常に出す。
+//   ★ 2026-12-05・P-038（仮・作者未確認）：入口が右上のバッジから部屋のペンに替わった。上から 記録員の紙片／記録を綴じる／報告メモ。
+//     報告メモは以前ペンの目次（吹き出し）にあった項目で、開く先は同じ（setRoute("observations")）。
+//     バッジを持っていないとき（hasRecorderBadge が偽）は、紙片と記録を綴じるは出さず、報告メモだけ。
 function renderSystemMenu() {
   const dateText = appointedDateText();
+  const held = hasRecorderBadge();
   screenHost().innerHTML = `
-    <section class="card system-menu-slip">
+    ${held ? `<section class="card system-menu-slip">
       <div class="card-body">
         <p class="recorder-badge-role">記録員</p>
         <p class="recorder-badge-name">${escapeHtml(state.player?.name ?? "記録員")}</p>
         <p class="recorder-badge-date">${dateText ? `就任　${escapeHtml(dateText)}` : ""}</p>
       </div>
     </section>
-    ${bindCardHtml()}`;
+    ${bindCardHtml()}` : ""}
+    <section class="card system-menu-memo">
+      <div class="card-body">
+        <button class="secondary-button" type="button" data-system-menu-memo onclick="setRoute('observations')">報告メモ</button>
+      </div>
+    </section>`;
 }
-
-// オープニング再演出用。★ 今は使わない（形だけ持たせておく）。
-window.setRecorderBadgeGlow = function (on = true) {
-  recorderBadgeGlow = on === true;
-  renderRecorderBadge();
-};
 
 function render() {
   checkExpeditionCompletion();
   clearRecoveredInjuries(); // 回復はオフライン中も進む（絶対時刻で判定するため）
   settleMissingDeaths(); // 行方不明の期限切れ→死亡（EX-070。時計は遠征がある間だけ進んでいる）
-  if (route === "menu" && !hasRecorderBadge()) route = "home"; // バッジを持っていないあいだはメニューも開けない（P-035）
-  renderRecorderBadge(); // ★ 面接のゲートより前に置く（就任前は非表示、就任と同時に出現）
+  // P-038：メニューの入口は部屋のペンで、バッジを持っていなくても開ける（持っていないあいだは報告メモだけ。renderSystemMenu）。
+  //   ただし面接の途中はホームを描かないので、ペンも無い（メニューも開けない）。
+  if (route === "menu" && !state.player?.interviewDone) route = "home";
 
   // オープニング面接が未完なら、他の画面より先に面接シーンを出す（ゲート）。
   if (!state.player || !state.player.interviewDone) {
@@ -2724,19 +2693,6 @@ function render() {
   if (route !== "report") stampedNowReportId = null; // 判子の直後の表示も、画面を離れたら捨てる
   if (route !== "home" && !screenOverlayOpen()) roomState.fadeArmed = true; // ホームを離れたら、次に開くとき受付嬢をフェードで出す（P-015）。重ね窓（P-033）のあいだは部屋が残るので離れていない
 
-  const titles = {
-    home: "ギルド",
-    quests: "依頼掲示板",
-    adventurers: "冒険者名簿",
-    observations: "報告メモ",
-    ecology: "生態目録",
-    ledger: "帳簿",
-    report: "報告書",
-    result: "帰還報告",
-    menu: "記録員"
-  };
-  viewTitle.textContent = titles[route] ?? "ギルド";
-
   syncScreenOverlay(); // 重ね窓を開ける・閉じる（P-033）。画面の描画より前に
   if (route === "home" || screenOverlayOpen()) renderHome(); // 窓が開いているときは部屋だけ（renderHome の先頭）
   if (screenOverlayJustClosed) { screenOverlayJustClosed = false; roomReturnedFromWindow(); }
@@ -2750,7 +2706,7 @@ function render() {
   if (route === "menu") renderSystemMenu();
 }
 
-// 重ね窓の開け閉め（P-033）。★ 窓の位置：PC は左の帯の右（本文の側）、スマホは上の帯の下。帯（題・記録員の印・メニュー）は窓に隠さない。
+// 重ね窓の開け閉め（P-033）。★ 窓の位置（P-038）：帯を消したので、PC もスマホも画面いっぱいの上から（CSS の .screen-overlay）。
 let screenOverlayWasOpen = false;
 let screenOverlayJustClosed = false; // 窓を閉じた直後の1回（render が部屋を描いたあとで roomReturnedFromWindow を呼ぶ）
 function syncScreenOverlay() {
@@ -2763,12 +2719,6 @@ function syncScreenOverlay() {
     if (screenBodyEl.firstChild) screenBodyEl.replaceChildren(); // 閉じたら中身を捨てる（ホームと二重に持たない）
     return;
   }
-  const side = document.querySelector(".sidebar")?.getBoundingClientRect();
-  if (side) {
-    const stacked = window.matchMedia("(max-width: 980px)").matches;
-    screenOverlayEl.style.setProperty("--ov-top", `${stacked ? Math.round(side.bottom) : 0}px`);
-    screenOverlayEl.style.setProperty("--ov-left", `${stacked ? 0 : Math.round(side.right)}px`);
-  }
 }
 document.getElementById("screenClose")?.addEventListener("click", () => setRoute("home"));
 screenOverlayEl?.addEventListener("click", (event) => { if (event.target === screenOverlayEl) setRoute("home"); }); // 窓の外（暗い所）
@@ -2777,7 +2727,6 @@ document.addEventListener("keydown", (event) => {
   if (document.querySelector(".ecology-record-overlay.open")) return; // 生態目録の編集ドロワーが先に閉じる
   setRoute("home");
 });
-window.addEventListener("resize", () => { if (screenOverlayOpen()) syncScreenOverlay(); });
 
 // ★ 面接の段・ページが進んだら、会話の窓が見える位置まで動かす（2026-10-23・作者の指摘）。
 //   1秒ごとの描き直しでは動かさない（段とページが変わったときだけ）。最初の描画でも動かさない。
@@ -2955,8 +2904,6 @@ function interviewPortraitHtml() {
 }
 
 function renderInterview() {
-  viewTitle.textContent = "ギルド受付・面接";
-
   const receptionCard = (body) => `
     <section class="card">
       <div class="card-body reception">
@@ -3382,7 +3329,7 @@ function gameOverCardHtml() {
       ? bindRestoreConfirmHtml(book, unbound)
       : `<div class="button-row"><button class="primary-button" onclick="openBindRestoreConfirm()">最後に綴じた記録まで戻る</button></div>`)
     : `<p class="muted">綴じた記録は一冊も無い。戻れる場所は、最初しかない。</p>
-       <div class="button-row"><button class="primary-button" onclick="document.getElementById('resetButton').click()">最初からやり直す</button></div>`;
+       <div class="button-row"><button class="primary-button" onclick="resetMockData()">最初からやり直す</button></div>`;
   return `
     <section class="card game-over-card">
       <div class="card-body">
@@ -3419,7 +3366,7 @@ function bindCardShown() {
   return state.reports.some((report) => report.opened) || readBoundBooks().length > 0;
 }
 
-// ホームの受付嬢の促し（綴じる入口の外にある、文だけ）。★ P-035：綴じる入口はホームのカードから右上のバッジのメニューへ移した。
+// ホームの受付嬢の促し（綴じる入口の外にある、文だけ）。★ P-035：綴じる入口はホームのカードからシステムメニュー（P-038 から入口は部屋のペン）へ移した。
 //   促しの文は変えていない（場所を指す文ではない）。まだ一度も綴じていない間だけ。バッジを持っていないあいだ（綴じられない）は出さない。
 //   ほかに、綴じた・戻ったの一行（bindNoticeText）が残っているときも、この枠に出す（戻った先がホームなので）。
 function bindPromptShowsPrompt() {
@@ -3752,7 +3699,7 @@ const ROOM_OBJECTS = [
   { id: "receptionist", label: "受付嬢", x: 58, y: 29.5, w: 7.5, h: 13.8, act: () => tapRoomReaction("receptionist") }, // 絵の受付嬢（透明な余白を除いた人の形）
   { id: "grave", label: "墓標", x: 82, y: 40, w: 4.67, h: 20, show: () => state.adventurers.some((a) => a.status === "死亡"), act: () => showRoomNotice("墓碑は準備中です。") },
   { id: "elsie", label: "エルシーの場所", ...roomPartBox("elsie"), act: () => tapRoomReaction("elsie") }, // 寝床のパーツの絵の位置（P-018。ROOM_PARTS から）
-  { id: "pen", label: "ペン", ...roomPartBox("pen"), act: () => toggleRoomMenu("pen") }                       // ペンのパーツの絵の位置（P-018。ROOM_PARTS から）
+  { id: "pen", label: "ペン", ...roomPartBox("pen"), act: () => setRoute("menu") }                              // ペンのパーツの絵の位置（P-018。ROOM_PARTS から）。★ P-038：押すとシステムメニュー（重ね窓）が開く（以前は報告メモの吹き出し）
 ];
 // 吹き出しの目次（段階2）。★ 中身は増減する前提で表にする。act は物と同じ「今ある画面を開く」だけ。
 //   ★ 入口が複数でも開く先は同じ画面（名簿はナビからも書類からも同じ名簿の画面）。show：出す条件（無ければ常に）。
@@ -3760,10 +3707,8 @@ const ROOM_MENUS = {
   papers: [
     { id: "ledger", label: "帳簿", act: () => setRoute("ledger") },
     { id: "roster", label: "名簿", act: () => setRoute("adventurers") }
-  ],
-  pen: [
-    { id: "memo", label: "報告メモ", act: () => setRoute("observations") }
   ]
+  // pen の吹き出し（報告メモ）は P-038 でやめた。ペンはシステムメニュー（renderSystemMenu）を開き、報告メモはその中に入れた
 };
 // タップの反応（段階3）。★ 文面は仮（チャット側が後で書き直す）。表で持ち、押すたびに順に替える（乱数は使わない）。
 const ROOM_REACTIONS = {
@@ -3949,6 +3894,10 @@ function buildRoomView() {
         <span class="room-dev-copystate" role="status"></span>
       </div>
       <textarea class="room-dev-out" readonly rows="6" hidden aria-label="今の値（選んでコピーできる）"></textarea>
+      <div class="room-dev-row room-dev-foot">
+        <button type="button" class="room-dev-btn" data-room-dev-reset-mock onclick="resetMockData()">Mock初期化</button>
+        <span class="room-dev-version" data-room-dev-version>${assetVersionText()}</span>
+      </div>
     </div>` : ""}`;
   el.querySelector(".room-scroll").addEventListener("scroll", (e) => {
     if (!roomState.restoring) roomState.scrollLeft = e.currentTarget.scrollLeft;
@@ -3975,6 +3924,16 @@ function buildRoomView() {
     el.querySelectorAll("[data-room-dev-elsie]").forEach((b) => b.addEventListener("click", () => roomElsiePlay(b.dataset.roomDevElsie)));
   }
   return el;
+}
+
+// 配信された app.js の版（2026-09-18・EX-136。2026-12-05・P-038 で画面左上の帯から ?dev=1 のホームの下の道具の並びの端へ移した）。
+//   ★ 実機で「新しい版が来ているか」を目で確かめるためだけの表示。index.html の読み込み側が <html data-asset-version> に入れる（ETag か Last-Modified の末尾12文字）。
+//   file:// では版が取れないので何も出ない（空）。
+function assetVersionText() {
+  try {
+    const v = document.documentElement.getAttribute("data-asset-version");
+    return v ? `版 ${escapeHtml(v)}` : "";
+  } catch (_) { return ""; }
 }
 
 // ?dev=1 の「立ち絵の出し方」（P-037）。場面を選び、出す顔・時間を数字で変えると、すぐ小さな見本の枠で「前の顔 → 次の顔」を流す
@@ -4287,10 +4246,15 @@ function updateRoomObjects() {
 // 次に押す物の id。付箋（STICKY_NOTES）の今の段から表（ROOM_NEXT_BY_STICKY）で引く。★ 画面の付箋と同じ段（剝がした・やり終えた段は null）
 function roomNextObjectId() {
   const note = currentStickyNote();
-  const id = note ? (ROOM_NEXT_BY_STICKY[note.id] ?? null) : null;
-  const o = id && ROOM_OBJECTS.find((x) => x.id === id);
-  if (!o || (o.show && !o.show()) || !o.act || (o.enabled && !o.enabled())) return null; // 押せる物だけ
-  return id;
+  // ★ P-038（仮・作者未確認）：最初の綴じの促し（bindPromptShowsPrompt）が出ているあいだ、**付箋が貼られていなければ**ペンを次の物にする
+  //   （付箋が貼られている段は付箋の段を先にする＝待つ段で押す物が無いときもペンは光らない）。
+  //   光だまり・約8秒の明滅・数え直しは P-032 の作りがそのまま効く。最初の報告書を開くと「届いた報告書を読む」の付箋が済むので、そこからペンが次の物になる。
+  if (!note) return bindPromptShowsPrompt() && roomObjectPushable(ROOM_OBJECTS.find((x) => x.id === "pen")) ? "pen" : null;
+  const id = ROOM_NEXT_BY_STICKY[note.id] ?? null;
+  return id && roomObjectPushable(ROOM_OBJECTS.find((x) => x.id === id)) ? id : null; // 押せる物だけ
+}
+function roomObjectPushable(o) {
+  return !!o && !(o.show && !o.show()) && !!o.act && !(o.enabled && !o.enabled());
 }
 // 明滅までの数え直し（次の物が変わったとき・押したとき・ホームを開いたとき）。★ 時間は描き直しの回数に頼らない（遠征が無いと描き直しは60秒ごと）
 function roomNextRestart() {
@@ -11490,8 +11454,6 @@ function generateReportBody(expedition) {
   }, quest, party, rng);
 }
 
-if (recorderBadge) recorderBadge.addEventListener("click", toggleRecorderBadge);
-
 // 就任日を持たない旧セーブの補完（2026-08-09・EX-065）。
 // ★ 就任の時刻はこれまで記録していないので、既存の項目からは正確には導けない。
 //   最古の報告書の作成日時が唯一の手がかり（就任後に書かれたものなので下限になる）で、
@@ -11505,7 +11467,9 @@ if (state.player?.interviewDone && typeof state.player.appointedAt !== "number")
   saveState();
 }
 
-resetButton.addEventListener("click", () => {
+// 保存データを消して最初からやり直す（確認つき）。★ 2026-12-05・P-038：以前は画面上の「Mock初期化」ボタンを .click() で呼んでいたが、
+//   帯を消したので処理そのものを関数にした。呼び口は2つ＝?dev=1 のホームの下の道具の並びの「Mock初期化」と、運営不能の「最初からやり直す」（?dev=1 なしでも動く）。
+function resetMockData() {
   const ok = confirm("保存データを消して、最初からやり直しますか？");
   if (!ok) return;
   localStorage.removeItem(STORAGE_KEY);
@@ -11522,7 +11486,7 @@ resetButton.addEventListener("click", () => {
   editingAdventurerId = null;
   route = "home";
   render();
-});
+}
 
 // ★ 毎秒の再描画と初回描画は**このファイルの末尾**にある（2026-09-18・EX-130）。
 //   ここに置いてはいけない——理由は末尾の注記を読むこと。

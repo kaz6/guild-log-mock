@@ -1,23 +1,24 @@
 // 上の5つの切り替えボタンをやめた（2026-12-03・P-034）。部屋の物が入り口。
-// ★ ここで見るのは「ボタンが無い／題の帯と記録員の印は残る／部屋の物から全部の画面に行ける／ホームへは × で戻れる」。
+// ★ ここで見るのは「ボタンが無い／題の帯と記録員の印も無い（2026-12-05・P-038 で消した）／部屋の物から全部の画面に行ける／ホームへは × で戻れる」。
 //   画面の中身・文・値は変えていない（見ない）。
 const { test, expect } = require("@playwright/test");
 const { freshPage, interview } = require("../helpers/app");
 
 const overlay = (page) => page.locator("#screenOverlay");
 
-test("上のボタン（ギルド・依頼掲示板・冒険者名簿・報告メモ・生態目録）が無い。題の帯と記録員の印は残る", async ({ page }) => {
+test("上のボタン（ギルド・依頼掲示板・冒険者名簿・報告メモ・生態目録）が無い。題の帯も記録員の印も無い（P-038）", async ({ page }) => {
   const errors = await freshPage(page);
   await interview(page);
   const count = () => page.evaluate(() => ({
     nav: document.querySelectorAll(".main-nav, .nav-button, [data-route]").length,
     title: document.querySelector(".brand h1")?.textContent ?? null,
-    badge: document.getElementById("recorderBadge") !== null && !document.getElementById("recorderBadgeRoot").hidden
+    band: document.querySelectorAll(".sidebar, .topbar, .brand, #viewTitle").length,
+    badge: document.getElementById("recorderBadge") !== null
   }));
-  expect(await count(), "ホーム").toEqual({ nav: 0, title: "遠征ギルドログ", badge: true });
+  expect(await count(), "ホーム").toEqual({ nav: 0, title: null, band: 0, badge: false });
   await page.locator('[data-room-object="board"]').click({ force: true });
   await expect(overlay(page)).toBeVisible();
-  expect(await count(), "窓が開いているとき").toEqual({ nav: 0, title: "遠征ギルドログ", badge: true });
+  expect(await count(), "窓が開いているとき").toEqual({ nav: 0, title: null, band: 0, badge: false });
   expect(errors).toEqual([]);
 });
 
@@ -40,9 +41,10 @@ test("部屋の物から、掲示板・名簿・生態目録・報告メモ・�
   await open("掲示板", () => page.locator('[data-room-object="board"]').click({ force: true }), "quests");
   await open("本棚", () => page.locator('[data-room-object="shelf"]').click({ force: true }), "adventurers");
   await open("本", () => page.locator('[data-room-object="book"]').click({ force: true }), "ecology");
-  await open("ペン→報告メモ", async () => {
+  await open("ペン→メニュー", () => page.locator('[data-room-object="pen"]').click({ force: true }), "menu");
+  await open("ペン→メニュー→報告メモ", async () => {
     await page.locator('[data-room-object="pen"]').click({ force: true });
-    await page.locator(".room-bubble-item", { hasText: "報告メモ" }).click();
+    await page.locator("[data-system-menu-memo]").click();
   }, "observations");
   await open("書類→帳簿", async () => {
     await page.locator('[data-room-object="papers"]').click({ force: true });

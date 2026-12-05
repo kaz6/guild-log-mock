@@ -48,12 +48,12 @@ test.describe("ホームの窓（EX-161）", () => {
     // 本棚に枠（触れる物）が出る
     await expect(page.locator('button[data-room-object="shelf"]')).toHaveCount(1);
     await page.locator('[data-room-object="shelf"]').click({ force: true });
-    const viaShelf = await page.evaluate(() => ({ route, title: document.getElementById("viewTitle").textContent }));
+    const viaShelf = await page.evaluate(() => ({ route, screen: document.getElementById("screenBody").innerText.slice(0, 60), overlay: document.body.classList.contains("screen-open") }));
     expect(viaShelf.route).toBe("adventurers");
     await page.evaluate(() => setRoute("home"));
     await page.locator('[data-room-object="papers"]').click({ force: true });
     await page.locator(".room-bubble-item", { hasText: "名簿" }).click();
-    const viaPapers = await page.evaluate(() => ({ route, title: document.getElementById("viewTitle").textContent }));
+    const viaPapers = await page.evaluate(() => ({ route, screen: document.getElementById("screenBody").innerText.slice(0, 60), overlay: document.body.classList.contains("screen-open") }));
     expect(viaShelf).toEqual(viaPapers);
     expect(errors).toEqual([]);
   });
@@ -96,16 +96,17 @@ test.describe("吹き出しの目次と帳簿（EX-161 段階2）", () => {
     await page.evaluate(() => setRoute("home"));
     await page.locator('[data-room-object="papers"]').click({ force: true });
     await page.locator(".room-bubble-item", { hasText: "名簿" }).click();
-    const viaPapers = await page.evaluate(() => ({ route, title: document.getElementById("viewTitle").textContent }));
+    const viaPapers = await page.evaluate(() => ({ route, screen: document.getElementById("screenBody").innerText.slice(0, 60), overlay: document.body.classList.contains("screen-open") }));
     await page.evaluate(() => setRoute("home"));
     await page.locator('[data-room-object="shelf"]').click({ force: true }); // 2026-12-03・P-034：上のボタンをやめたので、本棚（もう1つの入り口）と同じ先かを見る
-    const viaShelf = await page.evaluate(() => ({ route, title: document.getElementById("viewTitle").textContent }));
+    const viaShelf = await page.evaluate(() => ({ route, screen: document.getElementById("screenBody").innerText.slice(0, 60), overlay: document.body.classList.contains("screen-open") }));
     expect(viaPapers).toEqual(viaShelf);
     await page.evaluate(() => { setRoute("home"); });
+    // ペンは吹き出しではなくシステムメニュー（重ね窓）を開く（P-038）。報告メモはその中
     await page.locator('[data-room-object="pen"]').click({ force: true });
-    // 綴じるカードは最初の報告書を開くまで出ない＝目次にも出さない
-    await expect(page.locator(".room-bubble-item")).toHaveText(["報告メモ"]);
-    await page.locator(".room-bubble-item", { hasText: "報告メモ" }).click();
+    await expect(page.locator(".room-bubble")).toHaveCount(0);
+    expect(await page.evaluate(() => route)).toBe("menu");
+    await page.locator("[data-system-menu-memo]").click();
     expect(await page.evaluate(() => route)).toBe("observations");
     expect(errors).toEqual([]);
   });
@@ -127,7 +128,7 @@ test.describe("吹き出しの目次と帳簿（EX-161 段階2）", () => {
     await expect(page.locator(".room-bubble")).toHaveCount(0);
   });
 
-  test("ペンの目次に「記録を綴じる」は無い：報告書を開いたあとも報告メモだけ。綴じる入口は右上のバッジのメニューだけ（P-035）", async ({ page }) => {
+  test("ペンの吹き出しは無い（P-038）：報告書を開いたあとも、ペンはメニューを開くだけ。綴じる入口はメニューの中だけ（P-035）", async ({ page }) => {
     const errors = await freshPage(page);
     await interview(page);
     await page.evaluate(() => {
@@ -135,9 +136,10 @@ test.describe("吹き出しの目次と帳簿（EX-161 段階2）", () => {
       r.id = "report_room_bind"; r.opened = true;
       state.reports.unshift(r); render();
     });
-    await page.locator('[data-room-object="pen"]').click({ force: true });
-    await expect(page.locator(".room-bubble-item")).toHaveText(["報告メモ"]);
     await expect(page.locator("#bindCard")).toHaveCount(0);
+    await page.locator('[data-room-object="pen"]').click({ force: true });
+    await expect(page.locator(".room-bubble")).toHaveCount(0);
+    await expect(page.locator("#screenBody #bindCard")).toHaveCount(1); // メニューの中にだけある
     expect(errors).toEqual([]);
   });
 
@@ -699,8 +701,8 @@ test.describe("ホームのパーツ（P-018）", () => {
     const pn = await at("pen");
     if (pn.inView) {
       await page.mouse.click(pn.x, pn.y);
-      await expect(page.locator(".room-bubble")).toHaveCount(1);
-      expect(await page.evaluate(() => roomMenu)).toBe("pen");
+      await expect(page.locator(".room-bubble")).toHaveCount(0); // P-038：ペンは吹き出しでなくメニューの窓
+      expect(await page.evaluate(() => route)).toBe("menu");
     }
     expect(errors).toEqual([]);
   });
