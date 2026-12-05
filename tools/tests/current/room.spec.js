@@ -443,7 +443,8 @@ test.describe("ホームの背景（絵の層・P-015）", () => {
 
   test("横の画面：絵が切れない（幅いっぱいに全体が入る）。縮めも伸ばしもしない（比は 1368:677）", async ({ page }) => {
     const errors = await freshPage(page);
-    await page.setViewportSize({ width: 1280, height: 720 });
+    // 2026-12-05・P-038：左の帯（幅280）を消して本文が広がったので、高さ720だと上限（高さの70%）に先に当たる。幅いっぱいを見るため高さを上げた
+    await page.setViewportSize({ width: 1280, height: 900 });
     await interview(page);
     const s = await stageInfo(page);
     expect(s.scrollWidth, "横になぞる余地が無い（全体が入っている）").toBeLessThanOrEqual(s.clientWidth);
@@ -1305,12 +1306,19 @@ test.describe("ホームの次に押す物の目印（P-032）", () => {
     expect(await page.evaluate(() => currentStickyNote()?.id)).toBe("firstCreature");
     expect(await nextIds(page)).toEqual(["book"]);
     expect(await pool(page)).toEqual({ on: true, target: "book" });
+    // ★ P-038：付箋が貼られていない段でも、最初の綴じの促し（報告書を開いたあと・まだ綴じていない）が出ているあいだはペンが次の物
+    //   （ここでは報告書を開いてあり、まだ綴じていない）。付箋の表の物（本・書類の山・掲示板）は強調されない
     await setEntry(page, ["形"]);
-    expect(await nextIds(page)).toEqual([]);
-    expect(await pool(page)).toEqual({ on: false, target: "" });
+    expect(await nextIds(page)).toEqual(["pen"]);
+    expect(await pool(page)).toEqual({ on: true, target: "pen" });
     await setEntry(page, AXES7);
     expect(await nextIds(page)).toEqual(["book"]);
     await setEntry(page, AXES7, true);
+    expect(await nextIds(page)).toEqual(["pen"]);
+    expect(await pool(page)).toEqual({ on: true, target: "pen" });
+    // 綴じると促しが消え、付箋の段も無いので強調なし
+    await page.evaluate(() => { bindRecord(); });
+    await page.waitForTimeout(100);
     expect(await nextIds(page)).toEqual([]);
     expect(await pool(page)).toEqual({ on: false, target: "" });
     expect(errors.filter((x) => !/favicon/.test(x))).toEqual([]);
