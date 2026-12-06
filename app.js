@@ -2915,6 +2915,7 @@ function renderInterview() {
         </div>
       </div>
     </section>
+    ${interviewDevToolsHtml()}
   `;
   // 台本の文は会話の窓に出す（段落＝改ページ）。★ 最後のページまでは、窓より後ろ（入力欄・選択肢・次へ）を出さず「続き」だけ。
   if (speechWindowStep !== interviewStep) {
@@ -3177,14 +3178,24 @@ function interviewSkipMemo() {
   interviewNext();
 }
 
-// 面接でバッジを渡す場面の絵（仮。文字の入った丸いバッジ）。★ 演出だけで、バッジの所持・就任日は面接の終わりで確定する。
-//   将来、ギルドの紋に差し替える前提。
+// 面接でバッジを渡す場面の絵。★ 2026-12-07・P-039：仮の線画（文字の入った丸）をやめ、記録員バッジの絵（assets/icons/recorder-badge.png）にした。
+//   場所は台本の step 7（「そして、こちらが【記録員バッジ】！」）の1か所だけ。大きさ・位置は仮（作者未確認）。
+//   ★ 演出だけで、バッジの所持・就任日は面接の終わりで確定する。
 function interviewBadgeHtml() {
   return `
       <div class="interview-badge" aria-hidden="true">
-        <span class="interview-badge-mark">✦</span>
-        <span class="interview-badge-text">記録員</span>
+        <img src="assets/icons/recorder-badge.png" alt="" width="256" height="256" draggable="false" />
       </div>`;
+}
+
+// 面接の画面の下の端の開発用の道具（2026-12-07・P-039）。★ ?dev=1 のときだけ出す（?dev=1 なしでは何も出さない）。
+//   面接の途中でも最初に戻れる入口。処理はホームの下の道具の並びの「Mock初期化」と同じ resetMockData。
+function interviewDevToolsHtml() {
+  if (!DEV_MODE) return "";
+  return `
+    <div class="interview-dev-row">
+      <button type="button" class="interview-dev-btn" data-interview-reset-mock onclick="resetMockData()">Mock初期化</button>
+    </div>`;
 }
 
 function interviewComplete() {
@@ -11477,6 +11488,18 @@ function resetMockData() {
   localStorage.removeItem(BOUND_STORAGE_KEY);
   bindNoticeText = null;
   delete speechWindowPage["gameOverReception"]; // P-035
+  // 面接の途中で押されても最初に戻るよう、面接の進みと立ち絵の控えも戻す（P-039。?dev=1 の面接の画面の「Mock初期化」から呼ぶため）
+  interviewStep = 0;
+  interviewDraft = { name: "", unnamed: false, motive: null, memoSaved: false };
+  Object.keys(speechWindowPage).filter((k) => k.startsWith("iv")).forEach((k) => delete speechWindowPage[k]);
+  speechWindowStep = -1;
+  clearTimeout(interviewMouthTimer);
+  interviewMouthViewKey = null;
+  interviewMouthOpenUntil = 0;
+  interviewEnterHeldKey = null;
+  interviewShownFace = null;
+  interviewShownHired = false;
+  interviewFadeJob = null;
   bindRestoreConfirmOpen = false;
   state = createInitialState();
   selectedQuestId = null;
