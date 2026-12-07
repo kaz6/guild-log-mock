@@ -360,7 +360,7 @@ test.describe("ホームの背景（絵の層・P-015）", () => {
     expect(r.uk.l, "左").toBeCloseTo(55.85, 1);
     expect(r.uk.t, "上").toBeCloseTo(34.6, 1);
     expect(r.uk.w, "幅").toBeCloseTo(9.8, 1);
-    expect(r.clip, "天板より下を隠す").toMatch(/inset\(0px 0px 36\.8%|inset\(0px 0px 3[0-9.]+/);
+    expect(r.clip, "天板より下を隠す（下から 36.8%）").toMatch(/^inset\(0px 0px 36\.8%/);
     // 隠したあとの下端＝カウンターの天板（部屋の絵の上から43.3%）
     const visibleBottom = r.uk.t + (r.uk.b - r.uk.t) * (1 - 0.368);
     expect(visibleBottom, "見える下端が天板").toBeCloseTo(43.3, 0);

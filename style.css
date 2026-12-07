@@ -1574,7 +1574,7 @@ body[data-look="paper"] .memo-text { color: var(--paper-ink); }
 .moving .room-dp { animation: room-sway var(--dur, 7s) ease-in-out infinite; }
 @keyframes room-sway { 0%, 100% { transform: translate(0, 0); opacity: 1; } 25% { transform: translate(var(--dx, .45%), .2%); opacity: .9; } 50% { transform: translate(calc(var(--dx, .45%) * -.5), .4%); opacity: 1; } 75% { transform: translate(calc(var(--dx, .45%) * .7), -.25%); opacity: .85; } }
 /* 受付嬢は透明度だけで出す（にじませない）。★ 季節にかかわらず夏の光の絵（仮）。位置と大きさは P-046 で小さく低くした試しの値（元は試作の値＝作者が確定） */
-/* ★ P-046（試し）：小さく低く置き、カウンターの天板（部屋の絵の上から43.3%）より下を隠す＝頭と肩だけが出る。戻すときは次の1行を下の「今」の値に：
+/* ★ P-046（試し）：小さく低く置き、カウンターの天板（部屋の絵の上から43.3%）より下を隠す＝頭と肩だけが出る。戻すときは PR ごと revert（押せる枠 app.js の ROOM_OBJECTS と room.spec.js の表も一緒に戻す）。
    今＝ left: 54.82%; top: 28.66%; width: 12.06%; clip-path なし */
 .room-stage .room-uk { inset: auto; left: 55.85%; top: 34.6%; width: 9.80%; height: auto; clip-path: inset(0 0 36.8% 0); opacity: 0; filter: var(--ukf, none); }
 .room-uk.fade { animation: room-fadein 1.2s ease-in-out .4s forwards; }
