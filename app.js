@@ -4766,7 +4766,6 @@ function renderHome() {
   const returnedQuest = returnedReport ? getQuest(returnedReport.questId) : null;
 
   setHomeHtml(`
-    ${paperSignboardHtml()}
     ${stickyNoteHtml()}
     <div id="roomSlot"></div>
     ${gameOverCardHtml()}
@@ -6482,12 +6481,6 @@ const HANKO_KIKKO_SVG = '<svg viewBox="0 0 100 100" aria-hidden="true">'
   + '<circle cx="50" cy="48" r="35" fill="none" stroke="#7a1f19" stroke-width="2" opacity=".5"/>'
   + '<polygon points="50,21 74,34.5 74,61.5 50,75 26,61.5 26,34.5" fill="none" stroke="#e07b70" stroke-width="1.2" opacity=".55" transform="translate(.9 1)"/>'
   + '<polygon points="50,21 74,34.5 74,61.5 50,75 26,61.5 26,34.5" fill="none" stroke="#6f1c16" stroke-width="2.4" stroke-linejoin="round" opacity=".75"/></svg>';
-
-// 拠点（home）の看板と計器。★ 計器は所持金・持ち物・在席の3つだけ（今の画面にもう出ている値）。
-//   性格値・親愛・未読件数は計器にしない（数値で出さない方針）。
-function paperSignboardHtml() {
-  return `<div class="paper-signboard"><div class="name">西端ギルド</div><div class="kana">遠征報告受付</div></div>`;
-}
 
 // 帳簿（EX-161 段階2）。★ ホームから外した計器（所持金・持ち物・在席）の置き場。未読件数は出さない。
 function renderLedger() {
