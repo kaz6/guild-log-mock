@@ -12,6 +12,19 @@ else document.title = "遠征ギルドログ";
 //   ⚠️ 鍵は**パスから決める**ので、コピーは本体とバイト単位で同じ。`trial/` を作り直す手順は `scripts/make-trial.js`。
 const STORAGE_SUFFIX = /\/trial\/[^/]*$/.test(location.pathname) ? "_trial" : "";
 const STORAGE_KEY = "expeditionGuildLogMockV011" + STORAGE_SUFFIX;
+// ── タイトル画面（2026-12-07・P-042。★ 見た目・文字はすべて仮＝作者未確認）──────────────────────────
+//   ページを開いたときに一度だけ出す（ゲームの中から戻ってくる画面にはしない＝route にも足さない）。押すと今までの最初の画面（面接・ホーム）へ進む。
+//   ★ 保存の有無は**起動時にここで1回だけ**読む（あとで読み直すと、タイトルの裏の保存で初回の人の文字が「つづきから」に化ける）。鍵があれば「つづきから」（面接の途中の保存も含む）。
+//   ★ 飛ばし方（仮決め）：試験が `window.__skipTitle = true` を init script で入れる（リロードしても効く）。`?title=1` を付けると、その場合でも出す（タイトルの試験用）。?dev=1 では飛ばさない（作者は ?dev=1 を常用するので）。
+const TITLE_HAS_SAVE = (() => {
+  try { return localStorage.getItem(STORAGE_KEY) !== null; } catch (_) { return false; }
+})();
+let titleOpen = (() => {
+  try {
+    if (new URLSearchParams(location.search).get("title") === "1") return true;
+    return window.__skipTitle !== true;
+  } catch (_) { return true; }
+})();
 // ★ 手動セーブ＝「記録を綴じる」（2026-09-21・EX-141）。**オートセーブとは別のキー**に置く。
 //   ★ 別にする理由：同じキーに入れると、世代不一致の初期化（`loadState`）と「Mock初期化」が
 //     **綴じた記録ごと巻き添えにする**——戻りたい場面でまさに消える。
@@ -2675,10 +2688,49 @@ function renderSystemMenu() {
     </section>`;
 }
 
+// ── タイトル画面（P-042）。部屋の今の季節・時刻の絵を背景に、題名・ボタン1つ・（P-043 の）「ホーム画面に置く」の空き。★ 文字・帯・位置は仮 ──
+//   背景は部屋の絵（assets/web/home）の今の層を1枚そのまま使う（新しい絵は作らない）。スマホ縦は左右が切れるので、受付嬢の位置（ROOM_RECEPTIONIST_CENTER）を中心にする。
+//   直す場所：題名・ボタンの文字＝下の TITLE_TEXT／帯・位置＝style.css の .title-*
+const TITLE_TEXT = { name: "遠征ギルドログ", start: "はじめる", resume: "つづきから" }; // 題名は未確定（仮）
+function titleBackgroundFile() {
+  const season = roomSeasonNow();
+  const W = roomWeights(season, roomHourNow());
+  const t = ["morning", "noon", "evening"].reduce((best, k) => (W[k] > W[best] ? k : best), "noon");
+  return roomLayerFiles(season, t).st;
+}
+function renderTitle() {
+  const el = document.getElementById("titleScreen");
+  if (!el) { titleOpen = false; return; } // 置き場が無ければ飛ばす（遊べなくならないように）
+  if (el.dataset.ready === "1") return;
+  el.dataset.ready = "1";
+  el.innerHTML = `
+    <img class="title-bg" src="${ROOM_ASSET_DIR}${titleBackgroundFile()}" alt="" draggable="false" style="object-position:${ROOM_RECEPTIONIST_CENTER.toFixed(1)}% 50%">
+    <div class="title-band">
+      <h1 class="title-name">${TITLE_TEXT.name}</h1>
+      <button class="primary-button title-start" type="button">${TITLE_HAS_SAVE ? TITLE_TEXT.resume : TITLE_TEXT.start}</button>
+      <div id="titleInstallSlot" class="title-install-slot" hidden></div>
+    </div>`;
+  el.querySelector(".title-start").addEventListener("click", closeTitle);
+  el.hidden = false;
+  document.body.classList.add("title-open");
+  el.querySelector(".title-start").focus({ preventScroll: true });
+}
+function closeTitle() {
+  if (!titleOpen) return;
+  titleOpen = false;
+  const el = document.getElementById("titleScreen");
+  if (el) { el.hidden = true; el.replaceChildren(); el.dataset.ready = ""; }
+  document.body.classList.remove("title-open");
+  render(); // 今までの最初の画面（面接・ホーム）
+}
+
 function render() {
   checkExpeditionCompletion();
   clearRecoveredInjuries(); // 回復はオフライン中も進む（絶対時刻で判定するため）
   settleMissingDeaths(); // 行方不明の期限切れ→死亡（EX-070。時計は遠征がある間だけ進んでいる）
+  // タイトル画面（P-042）：上の3行（閉じている間の帰還・回復・行方不明）は今までどおり先に済ませてから、面接・ホームの前で止める。
+  //   1秒ごとの描き直しで毎回作り直さない（renderTitle は出ていれば何もしない）
+  if (titleOpen) { renderTitle(); return; }
   // P-038：メニューの入口は部屋のペンで、バッジを持っていなくても開ける（持っていないあいだは報告メモだけ。renderSystemMenu）。
   //   ただし面接の途中はホームを描かないので、ペンも無い（メニューも開けない）。
   if (route === "menu" && !state.player?.interviewDone) route = "home";

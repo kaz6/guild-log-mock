@@ -41,6 +41,7 @@ async function collect() {
   const browser = await chromium.launch();
   try {
     const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    await page.addInitScript(() => { window.__skipTitle = true; }); // タイトル画面は飛ばす（P-042）
     await page.goto(`http://127.0.0.1:${server.address().port}/index.html`);
     await page.waitForTimeout(800);
     return await page.evaluate((LABEL_TO_SPEAKER) => {

@@ -50,6 +50,7 @@ async function main() {
   const browser = await chromium.launch({ executablePath: findBrowser() });
   try {
     const page = await browser.newPage({ viewport: VIEWPORT, deviceScaleFactor: 2 });
+    await page.addInitScript(() => { window.__skipTitle = true; }); // タイトル画面は飛ばす（P-042）
     const errors = [];
     page.on("pageerror", (e) => errors.push("pageerror: " + e.message));
     page.on("console", (m) => { if (m.type() === "error" && !/favicon/.test(m.text())) errors.push("console.error: " + m.text()); });

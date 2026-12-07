@@ -215,6 +215,7 @@ async function sweep(opts = {}) {
   const { chromium } = requirePlaywright();
   const browser = await chromium.launch({ executablePath: findBrowser() });
   const page = await browser.newPage();
+  await page.addInitScript(() => { window.__skipTitle = true; }); // タイトル画面は飛ばす（P-042）
   const errors = [];
   page.on("pageerror", (e) => errors.push(String(e)));
   // ★ 黄色の warn もどの検証にも掛かっていなかった（2026-09-13・EX-093）。

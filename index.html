@@ -16,6 +16,9 @@
     <main class="main-panel">
       <section id="app" class="content" aria-live="polite"></section>
 
+      <!-- タイトル画面（2026-12-07・P-042）。中身は app.js の renderTitle が入れる。★ #app の外（1秒ごとの描き直しに巻き込まない）。 -->
+      <section id="titleScreen" class="title-screen" aria-label="タイトル" hidden></section>
+
       <!-- 重ね窓（2026-12-03・P-033）。ホーム以外の画面を、部屋の絵の上に重ねて開く。★ #app の外に置く（ホームは1秒ごとに描き直されるため）。閉じる＝setRoute("home")。 -->
       <div id="screenOverlay" class="screen-overlay" hidden>
         <div class="screen-window" role="dialog" aria-label="画面">

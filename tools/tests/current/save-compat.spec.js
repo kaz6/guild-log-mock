@@ -10,7 +10,7 @@ const { execFileSync } = require("child_process");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
-const { REPO } = require("../helpers/app");
+const { REPO, skipTitle } = require("../helpers/app");
 
 const KEY = "expeditionGuildLogMockV011_trial";
 const SAVES = ["after-interview", "after-six", "after-name-seal"];
@@ -25,6 +25,7 @@ test.afterAll(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
 for (const name of SAVES) {
   test(`166b95d の /trial/ のセーブ（${name}）を、いまの版で開ける`, async ({ page }) => {
+    await skipTitle(page);
     const errors = [];
     page.on("pageerror", (e) => errors.push("pageerror: " + e.message));
     page.on("console", (m) => { if (m.type() === "error") errors.push("console.error: " + m.text()); });
