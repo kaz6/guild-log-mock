@@ -7,6 +7,10 @@ const DEV_MODE = (() => {
 if (DEV_MODE) document.querySelectorAll("[data-dev-only]").forEach((el) => { el.hidden = false; });
 else document.title = "遠征ギルドログ";
 
+// ★ アプリ風の枠（2026-12-08・P-045。形はすべて仮）。印（<html data-app-frame>）は index.html の先頭が ?app=1／?app=0 と端末の記憶から付ける。
+//   ここは印を読むだけ。印が無いとき（既定）は、下の分かれ道を1つも通らない＝今までと同じ動き。CSS は style.css の末尾（html[data-app-frame] の下）。
+const APP_FRAME = document.documentElement.hasAttribute("data-app-frame");
+
 // ★ テスター用の凍結コピー（`/trial/` の下）は保存の鍵に `_trial` を足す（2026-10-19・EX-158【2】）。
 //   同じオリジン（kaz6.github.io）で作者の版と並べて開いても、セーブが混ざらない・互いに壊さない。
 //   ⚠️ 鍵は**パスから決める**ので、コピーは本体とバイト単位で同じ。`trial/` を作り直す手順は `scripts/make-trial.js`。
@@ -1911,6 +1915,7 @@ function setRoute(nextRoute) {
   //   移った先の頭が見えず、毎回上へ戻す手間がかかっていた。
   window.scrollTo(0, 0);
   screenBodyEl.scrollTop = 0; // 重ね窓の中も一番上から（P-033）
+  if (APP_FRAME) resetAppFrameScroll(); // アプリ風の枠（P-045）：動くのは #app と帯
 }
 
 // 呼び名＝あだ名（プレイヤーが付けたもの）→ 呼び名（データの callName。本名が長い人だけ・5文字以内）→ 本名。
@@ -3341,6 +3346,7 @@ function interviewComplete() {
   route = "home";
   render();
   window.scrollTo(0, 0); // 就任したらホームの頭から見せる
+  if (APP_FRAME) resetAppFrameScroll(); // アプリ風の枠（P-045）
 }
 
 // 綴じるカード（2026-09-21・EX-141）。★ ホームに置く（出発・帰還と同じ画面なので「出す前に綴じる」が自然）。
@@ -4637,6 +4643,18 @@ function showRoomNotice(text) {
 // ホームの html に窓を差し込む。★ 窓（roomView）がいまホームに付いていれば、**外さずに**まわりだけ入れ替える
 //   （外すと揺れ・フェードがやり直しになり、スマホでなぞっている最中の指も切れる）。付いていなければ（ほかの画面から戻った）付け直し、
 //   揺れの位相・なぞった位置を戻して、受付嬢をフェードで出す。
+// アプリ風の枠（P-045）：部屋より下のカード類を入れる帯。★ 帯の要素は1つを使い回す（作り直すと、1秒ごとの描き直しのたびに動かした位置が先頭へ戻る）。中身だけを入れ替える。
+let homeLowerEl = null;
+function placeHomeLower(nodes) {
+  if (!homeLowerEl) { homeLowerEl = document.createElement("div"); homeLowerEl.className = "home-lower"; }
+  homeLowerEl.replaceChildren(...nodes);
+  if (roomView.nextSibling !== homeLowerEl) roomView.after(homeLowerEl);
+}
+// 画面を移ったら一番上から見せる（setRoute と就任のあと）。アプリ風の枠では、動くのはページ（window）ではなく #app と帯
+function resetAppFrameScroll() {
+  app.scrollTop = 0;
+  if (homeLowerEl) homeLowerEl.scrollTop = 0;
+}
 function setHomeHtml(html) {
   if (!roomView) roomView = buildRoomView();
   if (route === "home") roomElsieStartPending(); // 出発・帰還のあとの動き（P-030）。静かな姿を描く前に決めておく。★ 重ね窓が開いているあいだ（P-033）は始めない（窓の下で終わってしまう）。ホームに戻ったとき始まる
@@ -4652,15 +4670,16 @@ function setHomeHtml(html) {
       if (n === slot) { seen = true; continue; }
       (seen ? after : before).push(n);
     }
-    for (const c of [...app.childNodes]) if (c !== roomView) c.remove();
+    for (const c of [...app.childNodes]) if (c !== roomView && c !== homeLowerEl) c.remove();
     roomView.before(...before);
-    roomView.after(...after);
+    if (APP_FRAME) placeHomeLower(after); else roomView.after(...after);
     syncRoomView();
     updateRoomObjects();
     return;
   }
   if (slot) slot.replaceWith(roomView);
   app.replaceChildren(tpl.content);
+  if (APP_FRAME && slot) { const kids = [...app.childNodes]; placeHomeLower(kids.slice(kids.indexOf(roomView) + 1)); }
   roomState.panArmed = false; // 窓の位置を戻すまでは寄せない（P-032）
   syncRoomView();
   updateRoomObjects();
