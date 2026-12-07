@@ -23,6 +23,9 @@ const BOUND_STORAGE_KEY = "expeditionGuildLogMockV011" + STORAGE_SUFFIX + "_boun
 //   ⚠️ 代償は「綴じ忘れていれば遠くまで戻る」であって「詰む」ではない、という裁定を満たすための形。
 const MAX_BOUND_BOOKS = 2;
 const MOCK_VERSION = "v0.1.2"; // 表示専用（セーブ互換の判定には使わない）
+// ★ 画面が読む絵は assets/web/ の表示用の版（WebP・縮小済み。元の大きい絵は assets/ にそのまま残す）。2026-12-07・P-041。
+//   作り直しは `python3 tools/make-web-assets.py`。★ 戻すときは P-041 の PR を revert する（参照は拡張子も .webp に変えたので、この1行だけでは戻らない）。
+const WEB_ASSET_DIR = "assets/web/";
 // セーブデータの世代番号（体験版①・2026-07-26導入）。stateの破壊的変更時に+1する。
 // モック段階の方針：不一致なら初期化（旧セーブは捨てる割り切り）。体験版を配布した後は
 // 「捨てる」が使えなくなるので、その段階で個別の移行関数方式に見直すこと（DECISION_LOG参照）。
@@ -2754,8 +2757,8 @@ const INTERVIEW_PORTRAIT_FACES = ["a", "b", "c"]; // 面接の枠に置く顔の
 //   from＝前に出ている顔（null＝何も出ていない。消える時間は効かない）。face＝出す顔（5枚から）。
 //   overlap が真なら、消えるのと出るのを同時に始める（重ねる）。偽なら、消え終わって gap ミリ秒あけてから出る。
 const PORTRAIT_FACE_FILES = {
-  a: "uketsuke-interview-a.png", b: "uketsuke-interview-b.png", c: "uketsuke-interview-c.png",
-  smile: "uketsuke-smile.png", think: "uketsuke-think.png"
+  a: "uketsuke-interview-a.webp", b: "uketsuke-interview-b.webp", c: "uketsuke-interview-c.webp",
+  smile: "uketsuke-smile.webp", think: "uketsuke-think.webp"
 };
 const PORTRAIT_FACE_LABELS = { a: "面接中・口あき", b: "面接中・口とじ", c: "採用です", smile: "通常の笑顔", think: "考える顔" };
 const PORTRAIT_FADE = [
@@ -2899,7 +2902,7 @@ function interviewPortraitHtml() {
   // フェードの始まりまで（動きが付くまで）の1コマが飛び出さないよう、初めの状態を inline で置いておく（前の顔が見えている／最初は何も見えていない）
   const startOpacity = (f) => (scene ? ` style="opacity:${f === from ? 1 : 0}"` : "");
   return `<div class="reception-portrait interview-portrait" data-face="${face}"${scene ? ` data-pf="${interviewFadeJob.token}"` : ""} aria-hidden="true">${
-    faces.map((f) => `<img class="interview-face" data-f="${f}" src="assets/portrait/${PORTRAIT_FACE_FILES[f]}" alt="" draggable="false"${startOpacity(f)} />`).join("")
+    faces.map((f) => `<img class="interview-face" data-f="${f}" src="${WEB_ASSET_DIR}portrait/${PORTRAIT_FACE_FILES[f]}" alt="" draggable="false"${startOpacity(f)} />`).join("")
   }</div>`;
 }
 
@@ -3184,7 +3187,7 @@ function interviewSkipMemo() {
 function interviewBadgeHtml() {
   return `
       <div class="interview-badge" aria-hidden="true">
-        <img src="assets/icons/recorder-badge.png" alt="" width="256" height="256" draggable="false" />
+        <img src="${WEB_ASSET_DIR}icons/recorder-badge.webp" alt="" width="256" height="256" draggable="false" />
       </div>`;
 }
 
@@ -3467,8 +3470,8 @@ const ROOM_HIT_MARGIN_Y = 3;
 //   ★ 押せる枠のうち elsie と pen は、この表の絵の位置から決める（roomPartBox）。id を ROOM_OBJECTS と揃えてある。
 //   値は仮（作者未確認）。初めの値は相談チャットが夏の昼の絵で目測した仮置き。寝床の y は 69.4→70.1：カウンターの枠（y43.3〜55.4）と枠が 0.6% 重なったため少し下げた。
 const ROOM_PARTS = [
-  { id: "elsie", img: "parts/elsie-bed.png", iw: 600, ih: 437, x: 73.8, y: 70.1, w: 9.9, shadow: { cx: 0.5, sw: 1.05, ar: 3 } },  // エルシーの寝床（丸いもふもふ）。扉の前の陽だまり
-  { id: "pen", img: "parts/pen.png", iw: 300, ih: 452, x: 73.1, y: 94.5, w: 7, shadow: { cx: 0.3, sw: 0.65, ar: 4 } }          // ガラスのインク壺に長い羽根ペン。手前の机の右
+  { id: "elsie", img: "parts/elsie-bed.webp", iw: 403, ih: 294, x: 73.8, y: 70.1, w: 9.9, shadow: { cx: 0.5, sw: 1.05, ar: 3 } },  // エルシーの寝床（丸いもふもふ）。扉の前の陽だまり
+  { id: "pen", img: "parts/pen.webp", iw: 300, ih: 452, x: 73.1, y: 94.5, w: 7, shadow: { cx: 0.3, sw: 0.65, ar: 4 } }          // ガラスのインク壺に長い羽根ペン。手前の机の右
 ];
 // パーツの絵の枠（押せる枠・絵の上の％）。絵の真ん中・下端を基準に、絵の縦横比から高さを出す
 function roomPartBox(id) {
@@ -3488,13 +3491,13 @@ function roomPartBox(id) {
 //   ★ 縮尺は絵ごとに変える：7枚は絵の描かれ方（アップ・全身）がまちまちなので、寝床（幅 9.9%＝約55cm と見立てた）に対する体の大きさがそろうように w（部屋の幅に対する％）を決めた。
 //     sw・ar・sa は影（パーツと同じ：幅の倍・横縦比・濃さの倍）。
 const ROOM_ELSIE_POSES = {
-  "run-a":     { img: "elsie/run-a.png",     iw: 1134, ih: 718,  w: 8.3, sw: 0.75, ar: 4,   sa: 0.8 },
-  "run-b":     { img: "elsie/run-b.png",     iw: 802,  ih: 837,  w: 5.1, sw: 1.1,  ar: 3,   sa: 0.8 },
-  "sigh":      { img: "elsie/sigh.png",      iw: 999,  ih: 388,  w: 7.2, sw: 1.0,  ar: 4,   sa: 0.5 },
-  "greet":     { img: "elsie/greet.png",     iw: 726,  ih: 1179, w: 3.4, sw: 1.3,  ar: 3,   sa: 1 },
-  "rear-walk": { img: "elsie/rear-walk.png", iw: 562,  ih: 1124, w: 2.6, sw: 1.4,  ar: 3,   sa: 1 },
-  "sleep":     { img: "elsie/sleep.png",     iw: 792,  ih: 671,  w: 6.4, sw: 1.0,  ar: 3.5, sa: 0.5 },
-  "sit":       { img: "elsie/sit.png",       iw: 725,  ih: 1156, w: 3.4, sw: 1.3,  ar: 3,   sa: 1 }
+  "run-a":     { img: "elsie/run-a.webp",     iw: 338, ih: 214,  w: 8.3, sw: 0.75, ar: 4,   sa: 0.8 },
+  "run-b":     { img: "elsie/run-b.webp",     iw: 208, ih: 217,  w: 5.1, sw: 1.1,  ar: 3,   sa: 0.8 },
+  "sigh":      { img: "elsie/sigh.webp",      iw: 293, ih: 114,  w: 7.2, sw: 1.0,  ar: 4,   sa: 0.5 },
+  "greet":     { img: "elsie/greet.webp",     iw: 138, ih: 225, w: 3.4, sw: 1.3,  ar: 3,   sa: 1 },
+  "rear-walk": { img: "elsie/rear-walk.webp", iw: 106, ih: 212, w: 2.6, sw: 1.4,  ar: 3,   sa: 1 },
+  "sleep":     { img: "elsie/sleep.webp",     iw: 261, ih: 221,  w: 6.4, sw: 1.0,  ar: 3.5, sa: 0.5 },
+  "sit":       { img: "elsie/sit.webp",       iw: 138, ih: 221, w: 3.4, sw: 1.3,  ar: 3,   sa: 1 }
 };
 const ROOM_ELSIE = {
   // 出発前
@@ -3600,7 +3603,7 @@ function roomElsiePlay(name) {
   roomElsie.scene = null;
   if (!roomView) return;
   if (prefersReducedMotion()) { syncRoomElsie(roomView); return; }
-  if (!roomElsie.preloaded) { // 走る・出迎えの絵は最初に動かすときに読み込む（ふだんは寝姿の1枚だけ）
+  if (!roomElsie.preloaded) { // 走る・出迎えの絵は、起動後の先読み（startArtPreload。P-041）が済んでいなければ、最初に動かすときにここで読み込む
     roomElsie.preloaded = true;
     Object.values(ROOM_ELSIE_POSES).forEach((p) => { new Image().src = ROOM_ASSET_DIR + p.img; });
   }
@@ -3739,7 +3742,7 @@ let roomNotice = "";
 let roomMenu = null; // 吹き出しを開いている物の id
 
 // 背景の層（assets/home）。木漏れ日の層の揺れ：dur＝1往復の秒・dx＝横の振れ幅・gain＝明るさ（どれも試作の値）。冬は木漏れ日の層が無い。
-const ROOM_ASSET_DIR = "assets/home/";
+const ROOM_ASSET_DIR = WEB_ASSET_DIR + "home/";
 const ROOM_SEASON_FX = {
   spring: { dur: 10, dx: ".3%", gain: 1.6 },
   summer: { dur: 7, dx: ".45%", gain: 1.45 },
@@ -3819,6 +3822,63 @@ function roomWeights(season, hour) {
   if (hour < 17) { const e = (hour - 12) / 5; return { morning: 0, noon: 1 - e, evening: e }; }
   return { morning: 0, noon: 0, evening: 1 };
 }
+// 季節と時間帯（morning／noon／evening）の層の絵の名前。dp＝null は木漏れ日の層が無い（冬）。★ paintRoomLayers と先読み（artPreloadUrls）が同じこの関数を通る（P-041）
+function roomLayerFiles(season, t) {
+  if (season === "winter") return { st: "winter-orig.webp", dp: null };
+  const key = season === "summer" && t !== "noon" ? `summer-${t}` : season;
+  return { st: `${key}-static.webp`, dp: `${key}-dapple.webp` };
+}
+
+// ── 絵の先読み（2026-12-07・P-041）────────────────────────────────────────────
+//   最初の画面を描いて load が済んだあとに、これから要る絵を「すぐ要る順」に読み込んでおく。最初の画面の表示は遅らせない（load のあと・fetchPriority は low・同時に3枚まで）。
+//   順：面接の立ち絵の3枚とバッジ → 今のホームの絵（背景・受付嬢・寝床・ペン・寝姿）→ 立ち絵の残り2枚 → ほかの季節・時刻の層 → エルシーの残りの絵。
+//   ★ エルシーの絵の先読み（以前は最初に動かすときに読んでいた。roomElsie.preloaded）もここに統合した。表示用の版（WEB_ASSET_DIR）だけを読む。
+//   ★ 置き場所の無い絵（デフォルメの受付嬢）は読まない。
+const ART_PRELOAD_PARALLEL = 3;
+const artPreload = { started: false, queue: [], active: 0, images: [], urls: [] };
+function artPreloadUrls() {
+  const season = roomSeasonNow();
+  const W = roomWeights(season, roomHourNow());
+  const nowLayers = ["morning", "noon", "evening"].filter((t) => W[t] > 0).flatMap((t) => { const f = roomLayerFiles(season, t); return f.dp ? [f.st, f.dp] : [f.st]; });
+  const otherLayers = ["spring", "summer", "autumn", "winter"].flatMap((se) => ["morning", "noon", "evening"].flatMap((t) => { const f = roomLayerFiles(se, t); return f.dp ? [f.st, f.dp] : [f.st]; }));
+  const portrait = (f) => `${WEB_ASSET_DIR}portrait/${PORTRAIT_FACE_FILES[f]}`;
+  const home = (name) => ROOM_ASSET_DIR + name;
+  const urls = [
+    portrait("a"), portrait("b"), portrait("c"), `${WEB_ASSET_DIR}icons/recorder-badge.webp`,
+    ...nowLayers.map(home), home("summer-uketsuke.webp"),
+    ...ROOM_PARTS.map((p) => home(p.img)), home(ROOM_ELSIE_POSES.sleep.img),
+    portrait("smile"), portrait("think"),
+    ...otherLayers.map(home),
+    ...Object.values(ROOM_ELSIE_POSES).map((p) => home(p.img))
+  ];
+  return [...new Set(urls)];
+}
+function artPreloadPump() {
+  while (artPreload.active < ART_PRELOAD_PARALLEL && artPreload.queue.length) {
+    const img = new Image();
+    img.decoding = "async";
+    img.fetchPriority = "low";
+    artPreload.active++;
+    const done = () => { artPreload.active--; artPreloadPump(); };
+    img.onload = done;
+    img.onerror = done;
+    img.src = artPreload.queue.shift();
+    artPreload.images.push(img); // 持っておく（読み込みの途中で捨てられない）
+  }
+}
+function startArtPreload() {
+  if (artPreload.started) return;
+  artPreload.started = true;
+  roomElsie.preloaded = true;
+  artPreload.urls = artPreloadUrls();
+  artPreload.queue = artPreload.urls.slice();
+  artPreloadPump();
+}
+function scheduleArtPreload() {
+  const go = () => setTimeout(startArtPreload, 0);
+  if (document.readyState === "complete") go(); else window.addEventListener("load", go, { once: true });
+}
+
 // 雪と落ち葉の粒の値（乱数は使わず、番号から決める）
 function roomPseudo(i, k) {
   const x = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453;
@@ -3835,7 +3895,7 @@ function roomLayersHtml() {
     `<div class="room-tg" data-t="${t}" hidden><img class="room-st" alt="" draggable="false"><div class="room-sun"><img class="room-dp" alt="" draggable="false"></div></div>`).join("");
   return `
           ${groups}
-          <img class="room-uk" src="${ROOM_ASSET_DIR}summer-uketsuke.png" alt="" draggable="false">
+          <img class="room-uk" src="${ROOM_ASSET_DIR}summer-uketsuke.webp" alt="" draggable="false">
           <div class="room-parts">${roomElsieSlotHtml("back")}${ROOM_PARTS.map((p0) => { const p = roomPartNow(p0); return `<div class="room-part" data-part="${p.id}" style="left:${p.x}%;top:${p.y}%;width:${p.w}%"><i class="room-shadow" style="--scx:${p.shadow.cx};--sw:${p.shadow.sw};--sar:${p.shadow.ar}"></i><img src="${ROOM_ASSET_DIR}${p.img}" alt="" draggable="false"></div>`; }).join("")}${roomElsieSlotHtml("front")}</div>
           <div class="room-fx"><div class="room-snowwin"></div></div>`;
 }
@@ -3970,7 +4030,7 @@ function bindPortraitFadeDev(el) {
   const replay = () => {
     if (!sample.firstChild) {
       // 5枚の絵は、開いたときに初めて読み込む（開かないあいだはゲームに重さを足さない）
-      sample.innerHTML = Object.keys(PORTRAIT_FACE_FILES).map((f) => `<img class="pfade-face" data-f="${f}" src="assets/portrait/${PORTRAIT_FACE_FILES[f]}" alt="" draggable="false">`).join("");
+      sample.innerHTML = Object.keys(PORTRAIT_FACE_FILES).map((f) => `<img class="pfade-face" data-f="${f}" src="${WEB_ASSET_DIR}portrait/${PORTRAIT_FACE_FILES[f]}" alt="" draggable="false">`).join("");
     }
     const row = portraitFadeNow(scene());
     portraitFadeRun(sample, ".pfade-face", fromOf(scene()), row.face, row, true);
@@ -4119,11 +4179,11 @@ function paintRoomLayers(el, season, hour) {
     g.style.opacity = String(W[t]);
     g.hidden = W[t] === 0;
     if (W[t] === 0) return;
-    const key = season === "summer" && t !== "noon" ? `summer-${t}` : season;
-    roomSetSrc(g.querySelector(".room-st"), winter ? "winter-orig.jpg" : `${key}-static.jpg`);
+    const files = roomLayerFiles(season, t);
+    roomSetSrc(g.querySelector(".room-st"), files.st);
     const sun = g.querySelector(".room-sun");
     sun.hidden = winter;
-    if (!winter) roomSetSrc(g.querySelector(".room-dp"), `${key}-dapple.jpg`);
+    if (files.dp) roomSetSrc(g.querySelector(".room-dp"), files.dp);
   });
   // 受付嬢の色寄せ（夕方は暖かく少し暗く、朝は少し明るく。試作の値）
   const e = W.evening;
@@ -13011,3 +13071,4 @@ setInterval(() => {
 if (settleDeadEnd()) saveState();
 
 render();
+scheduleArtPreload(); // 最初の画面を描いたあとに絵を先読みする（P-041。load のあと）

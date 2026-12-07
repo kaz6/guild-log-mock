@@ -45,7 +45,8 @@ test.describe("面接の受付嬢の立ち絵（P-023）", () => {
     const sizes = await page.locator(".interview-portrait .interview-face").evaluateAll((els) =>
       els.map((e) => ({ f: e.dataset.f, w: e.naturalWidth, h: e.naturalHeight, op: getComputedStyle(e).opacity })));
     expect(sizes.map((s) => s.f)).toEqual(FACES);
-    sizes.forEach((s) => { expect(s.w, `${s.f} の幅`).toBe(820); expect(s.h, `${s.f} の高さ`).toBe(1412); });
+    // ★ 画面が読むのは表示用の版（assets/web/ の WebP・400×689。P-041）。元の絵は 820×1412。比はほぼ同じ（枠は 820:1412 のまま）
+    sizes.forEach((s) => { expect(s.w, `${s.f} の幅`).toBe(400); expect(s.h, `${s.f} の高さ`).toBe(689); expect(Math.abs(s.w / s.h / (820 / 1412) - 1), `${s.f} の縦横比のずれ`).toBeLessThan(0.001); });
     expect(await face(page)).toBe("b");
     expect(sizes.filter((s) => s.op === "1").map((s) => s.f), "見えているのは1枚だけ").toEqual(["b"]);
     // 基本の枠の「受付」の文字（::after）は立ち絵では出ない

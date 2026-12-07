@@ -68,7 +68,7 @@ test.describe("立ち絵の出し方（P-037）", () => {
     await openPanel(page);
     const sizes = await page.locator("[data-pf-sample] .pfade-face").evaluateAll((els) => els.map((e) => [e.dataset.f, e.naturalWidth, e.naturalHeight]));
     expect(sizes.map((s) => s[0])).toEqual(["a", "b", "c", "smile", "think"]);
-    sizes.forEach((s) => { expect(s[1]).toBe(820); expect(s[2]).toBe(1412); });
+    sizes.forEach((s) => { expect(s[1]).toBe(400); expect(s[2]).toBe(689); }); // 表示用の版（assets/web/ の WebP。元の絵は 820×1412。P-041）
     expect(await page.locator("[data-pf-scene] option").allInnerTexts()).toHaveLength(2);
     expect(errors).toEqual([]);
   });
