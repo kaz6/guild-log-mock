@@ -6,6 +6,20 @@
   <!-- 本作は文章そのものがゲーム体験の本体。ブラウザの機械翻訳は表示層を書き換えて体験を壊すため全ページで抑止する。 -->
   <meta name="google" content="notranslate" />
   <title>遠征ギルドログ HTML Mock v0.1.2</title>
+  <!-- ホーム画面に置く（2026-12-08・P-043）。名前・アイコンは仮。manifest は相対パス（GitHub Pages の /guild-log-mock/ の下で動く）。Service Worker の登録は app.js（http(s) のときだけ）。 -->
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="assets/app-icons/apple-touch-icon.png" />
+  <meta name="theme-color" content="#17120f" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="西端ギルド" />
+  <!-- ★ beforeinstallprompt は app.js より先に来うる（app.js は下のローダーが HEAD の往復を待ってから差し込む＝load のあとに動くことがある。2回目以降は manifest とアイコンが端末にあるので特に）。
+       取りこぼすとタイトルのボタンが一度も出ないので、ここで先に受けて預ける。app.js が起動時に引き取る（window.__earlyInstallPrompt）。 -->
+  <script>
+    window.addEventListener("beforeinstallprompt", function (event) {
+      event.preventDefault();
+      window.__earlyInstallPrompt = event;
+    });
+  </script>
   <link id="mainStyle" rel="stylesheet" href="style.css" />
 </head>
 <body>

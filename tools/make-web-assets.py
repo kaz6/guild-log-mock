@@ -16,6 +16,12 @@
   - 面接の立ち絵は、枠の幅が PC で約180px・スマホで約120px。
 - ★ app.js の表の iw／ih（縦横比に使う値）は、この出力の寸法に合わせる（tools/tests/current/web-assets.spec.js が合っているか見る）。
 - 絵の見た目（色・切り抜き・位置）は変えない。縮める・WebP にするだけ。
+- ★ 作り直して assets/web/ の絵が変わったら、sw.js の SW_VERSION を上げる（端末は絵を先にキャッシュから出す＝上げないと古い絵が残る。2026-12-08・P-043）。
+
+■ ホーム画面に置くアイコン（2026-12-08・P-043）も、ここで作る（assets/app-icons/ の PNG。★ assets/web/ には置かない＝あそこは「画面が読む WebP」だけ）。
+- 元は assets/portrait/uketsuke-smile.png（元の大きい絵。assets/web の縮めた版ではない）。中心 (400, 335)・一辺 660px の正方形（x 70〜730・y 5〜665）で切り出し、
+  下に紙の色 (239, 232, 216) を敷いて透明をなくし、512・192・180（iPhone 用）に縮める（作者が 2026-12-07 23:49 に4案から確定）。
+- 丸く切る形（maskable）用は別に作る：同じ正方形を、一辺の 80% に縮めて紙の色の上に中央に置く（丸の安全域＝一辺の 80% の内側に顔とベレー帽を収める。仮決め）。
 """
 import os
 import sys
@@ -88,6 +94,40 @@ def target_size(w, h, limit):
     return max(1, round(w * scale)), max(1, round(h * scale))
 
 
+# ホーム画面のアイコン（P-043）。元の絵・切り出しの正方形・紙の色
+ICON_SRC = "portrait/uketsuke-smile.png"
+ICON_BOX = (70, 5, 730, 665)  # 中心 (400, 335)・一辺 660px
+ICON_PAPER = (239, 232, 216)
+ICON_OUT = os.path.join(SRC, "app-icons")
+# (出力名, 一辺 px, 絵を一辺の何割に収めるか)
+ICONS = [
+    ("icon-512.png", 512, 1.0),
+    ("icon-192.png", 192, 1.0),
+    ("apple-touch-icon.png", 180, 1.0),
+    ("icon-maskable-512.png", 512, 0.8),
+]
+
+
+def make_icons(list_only):
+    im = Image.open(os.path.join(SRC, ICON_SRC))
+    im.load()
+    face = im.convert("RGBA").crop(ICON_BOX)
+    paper = Image.new("RGBA", face.size, ICON_PAPER + (255,))
+    flat = Image.alpha_composite(paper, face).convert("RGB")  # 透明をなくす（紙の色を敷く）
+    os.makedirs(ICON_OUT, exist_ok=True)
+    for name, side, fill in ICONS:
+        inner = max(1, round(side * fill))
+        art = flat.resize((inner, inner), Image.LANCZOS)
+        canvas = Image.new("RGB", (side, side), ICON_PAPER)
+        offset = (side - inner) // 2
+        canvas.paste(art, (offset, offset))
+        out = os.path.join(ICON_OUT, name)
+        if not list_only:
+            canvas.save(out, "PNG", optimize=True)
+        kb = os.path.getsize(out) / 1024 if os.path.exists(out) else float("nan")
+        print(f"app-icons/{name:28} {side:>4}x{side:<4} 絵は一辺の {fill:.0%} {kb:7.1f}KB")
+
+
 def main():
     list_only = "--list" in sys.argv
     rows = []
@@ -113,6 +153,7 @@ def main():
         flag = "  ★300KB超" if kn > 300 else ""
         print(f"{rel:44} {a[0]:>5}x{a[1]:<5} {b[0]:>5}x{b[1]:<5} {ko:7.0f} {kn:7.0f}{flag}")
     print(f"合計 {sum(r[3] for r in rows):.0f} KB → {sum(r[4] for r in rows):.0f} KB")
+    make_icons(list_only)
 
 
 if __name__ == "__main__":
