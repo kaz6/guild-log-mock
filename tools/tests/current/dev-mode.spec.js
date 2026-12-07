@@ -96,7 +96,7 @@ test.describe("Mock の道具を隠す（EX-158）", () => {
     const server = http.createServer((req, res) => {
       const file = nodePath.join(REPO, decodeURIComponent(req.url.split("?")[0]).replace(/^\/$/, "/index.html"));
       if (!file.startsWith(REPO) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { res.writeHead(404); res.end(); return; }
-      const type = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css", ".png": "image/png", ".json": "application/json" }[nodePath.extname(file)] ?? "application/octet-stream";
+      const type = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css", ".png": "image/png", ".webp": "image/webp", ".json": "application/json" }[nodePath.extname(file)] ?? "application/octet-stream";
       res.writeHead(200, { "Content-Type": type, ETag: `"deadbeef${nodePath.basename(file).length}0123456789ab"` });
       res.end(req.method === "HEAD" ? undefined : fs.readFileSync(file));
     });

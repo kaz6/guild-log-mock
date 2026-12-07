@@ -177,8 +177,9 @@ const PICTURE_TABLE = {
   backyard: [17, 20, 7, 32], book: [14.3, 73.4, 12, 9], board: [38.7, 27, 8.9, 13.5], shelf: [47.7, 25, 10.3, 18.3],
   receptionist: [58, 29.5, 7.5, 13.8], counter: [51.4, 43.3, 21.9, 12.1],
   // ★ P-018：エルシーの場所・ペンはパーツ（ROOM_PARTS）の絵の位置。x＝絵の真ん中−幅/2・y＝絵の下端−高さ・高さ＝幅×縦横比×(1368/677)
-  //   寝床（600×437・x73.8・下端70.1・幅9.9）／ペン（300×452・x73.1・下端94.5・幅7）
-  elsie: [68.85, 55.53, 9.9, 14.57], pen: [69.6, 73.19, 7, 21.31]
+  //   寝床（403×294・x73.8・下端70.1・幅9.9）／ペン（300×452・x73.1・下端94.5・幅7）
+  //   ★ P-041：寝床の絵を表示用の版（600×437 → 403×294）にしたので、高さが 14.57 → 14.59（y 55.53 → 55.51）。絵の縦横比に枠を合わせた結果で、動いたのは 0.02 ポイント（約0.15px）
+  elsie: [68.85, 55.51, 9.9, 14.59], pen: [69.6, 73.19, 7, 21.31]
 };
 // 絵の受付嬢の人の形（絵の上の％。受付嬢の絵の透明度が半分より濃い所の外枠）。真ん中を押すと受付嬢の一言が出る
 const RECEPTIONIST_FIGURE = { x: 59.3, y: 30.9, w: 4.8, h: 12.2 };
@@ -355,11 +356,11 @@ test.describe("ホームの背景（絵の層・P-015）", () => {
       expect(v.uk, `${s}：受付嬢の層`).toBe(true);
       await expect(page.locator(".room-uk"), `${s}：受付嬢が見える`).toBeVisible();
     }
-    expect(seen.spring.st).toBe("assets/home/spring-static.jpg");
-    expect(seen.summer.st).toBe("assets/home/summer-static.jpg");
-    expect(seen.autumn.st).toBe("assets/home/autumn-static.jpg");
-    expect(seen.winter.st).toBe("assets/home/winter-orig.jpg");
-    for (const s of ["spring", "summer", "autumn"]) { expect(seen[s].sunHidden, `${s}：木漏れ日の層`).toBe(false); expect(seen[s].dp).toBe(`assets/home/${s}-dapple.jpg`); }
+    expect(seen.spring.st).toBe("assets/web/home/spring-static.webp");
+    expect(seen.summer.st).toBe("assets/web/home/summer-static.webp");
+    expect(seen.autumn.st).toBe("assets/web/home/autumn-static.webp");
+    expect(seen.winter.st).toBe("assets/web/home/winter-orig.webp");
+    for (const s of ["spring", "summer", "autumn"]) { expect(seen[s].sunHidden, `${s}：木漏れ日の層`).toBe(false); expect(seen[s].dp).toBe(`assets/web/home/${s}-dapple.webp`); }
     expect(seen.winter.sunHidden, "冬は木漏れ日の層が無い").toBe(true);
     // 画面に見える木漏れ日の層は、冬は0枚・夏は1枚以上
     expect(await page.locator(".room-dp:visible").count()).toBe(0);
@@ -408,7 +409,7 @@ test.describe("ホームの背景（絵の層・P-015）", () => {
     expect(mid2.noon).toBeCloseTo(0.5, 5);
     expect(mid2.evening).toBeCloseTo(0.5, 5);
     // 夕の絵が読み込まれている
-    expect(await page.locator('.room-tg[data-t="evening"] .room-st').getAttribute("src")).toBe("assets/home/summer-evening-static.jpg");
+    expect(await page.locator('.room-tg[data-t="evening"] .room-st').getAttribute("src")).toBe("assets/web/home/summer-evening-static.webp");
     // 夏以外は時刻を変えても昼の1枚
     await devSeason(page, "autumn");
     expect(await at(7)).toEqual({ morning: 0, noon: 1, evening: 0 });
@@ -617,7 +618,7 @@ test.describe("ホームのパーツ（P-018）", () => {
     await devSeason(page, "summer");
     let parts = await partInfo(page);
     expect(parts.map((p) => p.id)).toEqual(["elsie", "pen"]);
-    expect(parts.find((p) => p.id === "elsie").loaded).toEqual([true, 600, 437]);
+    expect(parts.find((p) => p.id === "elsie").loaded).toEqual([true, 403, 294]); // 表示用の版（P-041。元の絵は 600×437）
     expect(parts.find((p) => p.id === "pen").loaded).toEqual([true, 300, 452]);
     for (const p of parts) {
       expect(Math.abs(p.cx - p.table.x), `${p.id} の真ん中`).toBeLessThan(0.3);
@@ -1039,12 +1040,12 @@ test.describe("?dev=1「12通りを見る」（P-022）", () => {
     const m = await minis(page);
     const at = (s, h) => m.find((x) => x.season === s && x.hour === String(h));
     for (const h of HOURS) {
-      expect(at("winter", h).tgs.every((g) => g.st.endsWith("winter-orig.jpg") && !g.dapple), "冬は木漏れ日の層が無い").toBe(true);
-      for (const s of ["spring", "autumn"]) expect(at(s, h).tgs.every((g) => g.st.endsWith(`${s}-static.jpg`) && g.dapple), s).toBe(true);
+      expect(at("winter", h).tgs.every((g) => g.st.endsWith("winter-orig.webp") && !g.dapple), "冬は木漏れ日の層が無い").toBe(true);
+      for (const s of ["spring", "autumn"]) expect(at(s, h).tgs.every((g) => g.st.endsWith(`${s}-static.webp`) && g.dapple), s).toBe(true);
     }
-    expect(at("summer", 7).tgs.map((g) => g.st.split("/").pop())).toEqual(["summer-morning-static.jpg"]);
-    expect(at("summer", 12).tgs.map((g) => g.st.split("/").pop())).toEqual(["summer-static.jpg"]);
-    expect(at("summer", 17).tgs.map((g) => g.st.split("/").pop())).toEqual(["summer-evening-static.jpg"]);
+    expect(at("summer", 7).tgs.map((g) => g.st.split("/").pop())).toEqual(["summer-morning-static.webp"]);
+    expect(at("summer", 12).tgs.map((g) => g.st.split("/").pop())).toEqual(["summer-static.webp"]);
+    expect(at("summer", 17).tgs.map((g) => g.st.split("/").pop())).toEqual(["summer-evening-static.webp"]);
     // 影：朝は負・昼は0・夕は正。冬は薄い
     expect(Number(at("spring", 7).shDx)).toBeLessThan(0);
     expect(Number(at("spring", 12).shDx)).toBe(0);
@@ -1133,7 +1134,7 @@ test.describe("ホームのエルシー（P-030）", () => {
     await interview(page);
     const p = await pose(page);
     expect(p?.pose).toBe("sleep");
-    expect(p.src).toBe("assets/home/elsie/sleep.png");
+    expect(p.src).toBe("assets/web/home/elsie/sleep.webp");
     expect(p.n, "寝床の後ろ・前の枠のうち出ているのは1つだけ").toBe(1);
     // 寝姿は寝床の上（絵の上の％で、寝床の幅の中・寝床の下端より上）
     const geo = await page.evaluate(() => {

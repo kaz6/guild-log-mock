@@ -1,7 +1,7 @@
 // 面接の開発用の「Mock初期化」と、バッジを渡す場面の絵（2026-12-07・P-039）。
 //
 // ★ Mock初期化は ?dev=1 のときだけ面接の画面の下の端に出る（?dev なしでは出ない）。処理はホームの下の道具の並びと同じ resetMockData。
-// ★ バッジの絵（assets/icons/recorder-badge.png）は台本の step 7（「そして、こちらが【記録員バッジ】！」）の1か所だけ。
+// ★ バッジの絵（assets/web/icons/recorder-badge.webp。元の絵は assets/icons/recorder-badge.png）は台本の step 7（「そして、こちらが【記録員バッジ】！」）の1か所だけ。
 const { test, expect } = require("@playwright/test");
 const { freshPage, PLAIN_URL } = require("../helpers/app");
 
@@ -73,7 +73,7 @@ test.describe("面接の Mock初期化とバッジの絵（P-039）", () => {
     await toBadge(page);
     const img = page.locator(".interview-badge img");
     await expect(img).toHaveCount(1);
-    expect(await img.getAttribute("src")).toBe("assets/icons/recorder-badge.png");
+    expect(await img.getAttribute("src")).toBe("assets/web/icons/recorder-badge.webp");
     const info = await img.evaluate((e) => ({ w: e.naturalWidth, h: e.naturalHeight, bw: e.getBoundingClientRect().width }));
     expect(info.w, "読み込めている").toBe(256);
     expect(info.h).toBe(256);
