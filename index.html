@@ -20,6 +20,25 @@
       window.__earlyInstallPrompt = event;
     });
   </script>
+  <!-- アプリ風の枠（2026-12-08・P-045。★ 形はすべて仮）。URL に ?app=1 を付けると、この端末に覚えて、アプリのような枠（ページ全体は動かさず、動くのは各画面の中身の1か所だけ）で開く。?app=0 で今の形に戻る。
+       ★ 切り替えは app.js ではなくここで読む（app.js は下のローダーが HEAD の往復を待ってから差し込むので、印が遅れると最初の1コマが今の形で出てしまう）。
+       ★ 印（<html data-app-frame>）が無いときは、見た目も動きも今と1px も変えない（CSS は全部この印の下。JS は APP_FRAME の分かれ道だけ）。
+       ★ viewport-fit=cover も、印があるときだけ足す（常に足すと、切り替えないときもノッチのある端末の描き方が変わる）。覚える鍵はセーブ（STORAGE_KEY）とは別。 -->
+  <script>
+    (function () {
+      var q = null, on = false, KEY = "expeditionGuildLogMockAppFrame";
+      try { q = new URLSearchParams(location.search).get("app"); } catch (e) { /* 既定（切り替えない）のまま */ }
+      try {
+        if (q === "1") localStorage.setItem(KEY, "1");
+        else if (q === "0") localStorage.removeItem(KEY);
+        on = localStorage.getItem(KEY) === "1";
+      } catch (e) { on = q === "1"; } // 保存が使えない端末でも、URL に付けたこの回だけは効かせる（?app=0 のときは今の形）
+      if (!on) return;
+      document.documentElement.setAttribute("data-app-frame", "1");
+      var vp = document.querySelector('meta[name="viewport"]');
+      if (vp && vp.content.indexOf("viewport-fit") < 0) vp.setAttribute("content", vp.content + ", viewport-fit=cover");
+    })();
+  </script>
   <link id="mainStyle" rel="stylesheet" href="style.css" />
 </head>
 <body>

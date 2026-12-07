@@ -1700,3 +1700,32 @@ body.screen-open { overflow: hidden; }
 .title-install-guide[hidden] { display: none; }
 .title-install-guide p { margin: 0 0 6px; }
 body.title-open { overflow: hidden; }
+
+/* ── アプリ風の枠（2026-12-08・P-045。★ 形はすべて仮＝作者未確認）──────────────────────────────
+   URL の ?app=1 で <html data-app-frame> が付く（index.html の先頭。?app=0 で外れる）。★ 印が無いときは、この下の規則は1つも効かない（今の形のまま）。
+   ねらい：ページ全体は動かさず（画面の高さに合わせる・引っぱって更新や端のはね返りも止める）、動くのは各画面の「中身」の1か所だけ。
+     ・ホーム：上に付箋、その下に部屋の絵（今の高さのまま）。部屋の下のカード類は、app.js が作る帯（.home-lower）の中だけで縦に動く
+     ・面接：#app の中だけが動く
+     ・掲示板・報告書ほか：重ね窓の中（.screen-body）だけが動く（今の作りのまま）
+   ノッチと下の帯の余白は safe-area で取る（viewport-fit=cover は index.html が印のあるときだけ足す）。文字の大きさ・絵・ボタンの見た目は変えない。 */
+html[data-app-frame],
+html[data-app-frame] body { height: 100vh; height: 100dvh; overflow: hidden; overscroll-behavior: none; }
+html[data-app-frame] body { min-height: 0; }
+html[data-app-frame] .app-shell { height: 100%; min-height: 0; grid-template-rows: minmax(0, 1fr); }
+html[data-app-frame] .main-panel {
+  display: flex; flex-direction: column; min-height: 0; overflow: hidden;
+  padding: max(28px, env(safe-area-inset-top)) max(28px, env(safe-area-inset-right)) max(28px, env(safe-area-inset-bottom)) max(28px, env(safe-area-inset-left));
+}
+@media (max-width: 640px) {
+  html[data-app-frame] .main-panel {
+    padding: max(18px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right)) max(18px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
+  }
+}
+/* #app は今の grid（行の間 18px）と同じ並びを縦の flex で作り直す（高さを持たせるため）。中身が高さを超えるのは面接と横向きの画面だけで、そのときは #app の中が動く */
+html[data-app-frame] #app { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 18px; }
+html[data-app-frame] #app > * { flex: 0 0 auto; }
+/* ホームの帯：部屋より下のカード類（帰還・受付の話・生態目録・報告書棚など）。帯の要素は作り直さない（ホームは1秒ごとに描き直されるが、中身だけを入れ替える＝動かした位置が戻らない）。
+   高さが足りない画面（横向きなど）では最低 200px を取り、足りない分は #app の中が動く */
+html[data-app-frame] #app > .home-lower { flex: 1 1 0; min-height: 200px; overflow-y: auto; overscroll-behavior: contain; display: grid; gap: 18px; align-content: start; grid-auto-rows: max-content; }
+html[data-app-frame] #app > .home-lower:empty { display: none; } /* 重ね窓が開いているあいだは部屋だけ（帯は空） */
+html[data-app-frame] .screen-body { padding-bottom: max(22px, env(safe-area-inset-bottom)); }
