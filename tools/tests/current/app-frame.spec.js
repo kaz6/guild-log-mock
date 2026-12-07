@@ -4,7 +4,7 @@
 //   「報告書は窓の中だけが動く」「切り替えないときは今の形（ページ全体が動く）」。見た目（色・文字・絵）は見ない（変えていない）。
 // ★ 開き方は ?dev=1 なし（作者が開く形）。道具の並び（?dev=1）は部屋の下に高く出るので、その組み合わせは見ない。
 const { test, expect } = require("@playwright/test");
-const { freshPage, interview, seedClearedQuests, PLAIN_URL } = require("../helpers/app");
+const { freshPage, interview, seedClearedQuests, departQuest, PLAIN_URL } = require("../helpers/app");
 
 test.use({ viewport: { width: 390, height: 844 } });
 
@@ -79,6 +79,26 @@ test("?app=1 のホーム：ページ全体は動かない。動くのは部屋�
   await page.waitForTimeout(1300);
   await page.evaluate(() => render());
   expect(await lower.evaluate((el) => el.scrollTop), "描き直しのあとも位置が残る").toBe(moved);
+  expect(errors).toEqual([]);
+});
+
+test("?app=1 のホーム：遠征中の1秒ごとの描き直し（本物のタイマー）をまたいでも、帯の位置が戻らない", async ({ page }) => {
+  const errors = await freshPage(page);
+  await interview(page);
+  await departQuest(page, "買い出し", "等倍"); // ?dev=1 で出発する（加速の道具があるので）。等倍なので、このテストのあいだ遠征は帰らない
+  await page.goto(`${PLAIN_URL}?app=1`);      // 作者が開く形（?dev なし）。遠征は保存に残っている＝毎秒 render() が走る
+  await page.waitForTimeout(500);
+  expect(await page.evaluate(() => hasExpeditions()), "遠征中").toBe(true);
+  const lower = page.locator("#app > .home-lower");
+  await expect(lower).toHaveCount(1);
+  // 描き直しが本当に走っていることの確認：帯の中のカードの要素が、数秒のうちに作り直される
+  await page.evaluate(() => { window.__probeCard = document.querySelector("#app > .home-lower .card"); });
+  await lower.evaluate((el) => { el.scrollTop = 150; });
+  const moved = await lower.evaluate((el) => el.scrollTop);
+  expect(moved, "帯が動く").toBeGreaterThan(0);
+  await page.waitForTimeout(2600); // タイマー（1秒）が2回以上
+  expect(await page.evaluate(() => window.__probeCard !== document.querySelector("#app > .home-lower .card")), "帯の中は作り直されている（描き直しが走った）").toBe(true);
+  expect(await lower.evaluate((el) => el.scrollTop), "それでも位置は残る").toBe(moved);
   expect(errors).toEqual([]);
 });
 
