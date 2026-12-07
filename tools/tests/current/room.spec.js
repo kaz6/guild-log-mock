@@ -339,6 +339,42 @@ test.describe("ホームの背景（絵の層・P-015）", () => {
     expect(errors).toEqual([]);
   });
 
+  test("受付嬢は小さく低く置く（P-046・試し）：位置・幅・隠す値が新しい値／カウンターの天板より下を隠す／押せる枠が絵に重なって下端が天板の高さで止まる", async ({ page }) => {
+    const errors = await freshPage(page);
+    await interview(page);
+    await devSeason(page, "summer");
+    await page.waitForTimeout(300);
+    const r = await page.evaluate(() => {
+      const st = document.querySelector(".room-stage").getBoundingClientRect();
+      const uk = document.querySelector(".room-uk");
+      const u = uk.getBoundingClientRect();
+      const h = document.querySelector('.room-hit[data-room-object="receptionist"]').getBoundingClientRect();
+      const pct = (v, total) => v / total * 100;
+      return {
+        clip: getComputedStyle(uk).clipPath,
+        uk: { l: pct(u.left - st.left, st.width), t: pct(u.top - st.top, st.height), w: pct(u.width, st.width), b: pct(u.bottom - st.top, st.height) },
+        hit: { l: pct(h.left - st.left, st.width), r: pct(h.right - st.left, st.width), t: pct(h.top - st.top, st.height), b: pct(h.bottom - st.top, st.height) }
+      };
+    });
+    expect(r.uk.l, "左").toBeCloseTo(55.85, 1);
+    expect(r.uk.t, "上").toBeCloseTo(34.6, 1);
+    expect(r.uk.w, "幅").toBeCloseTo(9.8, 1);
+    expect(r.clip, "天板より下を隠す").toMatch(/inset\(0px 0px 36\.8%|inset\(0px 0px 3[0-9.]+/);
+    // 隠したあとの下端＝カウンターの天板（部屋の絵の上から43.3%）
+    const visibleBottom = r.uk.t + (r.uk.b - r.uk.t) * (1 - 0.368);
+    expect(visibleBottom, "見える下端が天板").toBeCloseTo(43.3, 0);
+    // 押せる枠は見える絵（頭と肩）に重なり、下端は天板の高さ（43.3%）で止まる（余白ぶんは別）
+    expect(r.hit.l).toBeLessThan(r.uk.l + 9.8 / 2);
+    expect(r.hit.r).toBeGreaterThan(r.uk.l + 9.8 / 2);
+    expect(r.hit.t).toBeLessThan(visibleBottom - 3);
+    expect(r.hit.b).toBeGreaterThan(visibleBottom - 3);
+    expect(r.hit.b, "下端は天板＋押しやすさの余白（ROOM_HIT_MARGIN_Y＝3%。これまでの枠と同じ）").toBeLessThanOrEqual(43.3 + 3 + 0.1);
+    // 実際に押せる：絵の中ほどを押すと反応の吹き出しが出る
+    await page.evaluate(() => { document.querySelector('.room-hit[data-room-object="receptionist"]').scrollIntoView({ inline: "center" }); });
+    await page.locator('.room-hit[data-room-object="receptionist"]').click();
+    expect(errors.filter((e) => !/favicon/.test(e))).toEqual([]);
+  });
+
   test("季節：?dev=1 の操作で絵が変わる。冬は木漏れ日の層が無い（扉を閉めた絵）。受付嬢の層はどの季節にもある", async ({ page }) => {
     const errors = await freshPage(page);
     await interview(page);

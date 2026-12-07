@@ -3835,7 +3835,7 @@ const ROOM_OBJECTS = [
   { id: "pile", label: "書類の山", x: 55.33, y: 84, w: 8.67, h: 12, act: () => openReportShelf() },
   // ── 右 ──
   { id: "counter", label: "カウンター", x: 51.4, y: 43.3, w: 21.9, h: 12.1 }, // 絵の長いカウンター（天板から下。受付嬢の下から）
-  { id: "receptionist", label: "受付嬢", x: 58, y: 29.5, w: 7.5, h: 13.8, act: () => tapRoomReaction("receptionist") }, // 絵の受付嬢（透明な余白を除いた人の形）
+  { id: "receptionist", label: "受付嬢", x: 57.6, y: 34.3, w: 7.4, h: 9, act: () => tapRoomReaction("receptionist") }, // 絵の受付嬢（P-046：頭と肩の範囲。見える絵より少し大きめ。下端はカウンターの天板＝43.3%。今の値＝x 58, y 29.5, w 7.5, h 13.8）
   { id: "grave", label: "墓標", x: 82, y: 40, w: 4.67, h: 20, show: () => state.adventurers.some((a) => a.status === "死亡"), act: () => showRoomNotice("墓碑は準備中です。") },
   { id: "elsie", label: "エルシーの場所", ...roomPartBox("elsie"), act: () => tapRoomReaction("elsie") }, // 寝床のパーツの絵の位置（P-018。ROOM_PARTS から）
   { id: "pen", label: "ペン", ...roomPartBox("pen"), act: () => setRoute("menu") }                              // ペンのパーツの絵の位置（P-018。ROOM_PARTS から）。★ P-038：押すとシステムメニュー（重ね窓）が開く（以前は報告メモの吹き出し）
