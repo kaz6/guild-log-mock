@@ -9,5 +9,6 @@
 | ホームのパーツ（エルシーの寝床・ペンとインク壺）と記録員バッジのアイコン | `assets/home/parts/`・`assets/icons/recorder-badge.png` | 作者の Krea で生成（2026-11-27〜28。寝床は作者のエルシーの設定画を元にした。相談チャットが切り出し、部屋に合わせて暖色に寄せ、寝床の影を外した） | 作者 | 作者の権利。**Krea の利用規約は未確認** | 不要（仮） |
 | 受付嬢の立ち絵5枚（面接中・口あき／口とじ／採用です／通常の笑顔／頬に指で考える） | `assets/portrait/uketsuke-interview-a.png`・`-b.png`・`-c.png`・`uketsuke-smile.png`・`uketsuke-think.png`（作り方は `tools/make_uketsuke_portraits.py`） | 作者が Krea で生成（GPT Image 2.6 Flare と Ideogram 4.6 Precise・2026-12-04。相談チャットが、Krea の公開 URL の3枚の絵から切り出し、眉と口の貼り込み・ほくろの直しをした） | 作者 | 作者の権利。**Krea の利用規約は未確認** | 不要（仮） |
 | ホームのエルシーの絵7枚（走る2枚・ため息・出迎え・後ろ姿・丸まって寝る・お座り） | `assets/home/elsie/`（切り出しは `tools/cut-elsie.py`） | 作者が Krea で生成（GPT Image 2.6 Flare・2026-12-03。相談チャットが生成。2枚の絵から姿を切り出し、走る2枚とため息だけ左右を反転した。描き直し・拡大縮小はしていない） | 作者 | 作者の権利。**Krea の利用規約は未確認** | 不要（仮） |
+| デフォルメのアルメナ（指し棒を掲げる絵・チュートリアル用。まだどこにも出していない） | `assets/portrait/uketsuke-chibi-point.png`（作り方は `tools/make_uketsuke_chibi.py`） | 作者のラフをもとに、作者が Krea で生成（GPT Image 2.6 Flare・2026-12-07）。相談チャットが、ほくろでない点を2つ消した | 作者 | 作者の権利。**Krea の利用規約は未確認** | 不要（仮） |
 
 - 2026-11-27・P-015 で作成。表の「不要（仮）」「規約は未確認」は、作者が確かめるまで仮のまま。
