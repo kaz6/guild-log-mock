@@ -1454,9 +1454,6 @@ body[data-look="paper"] {
   --accent: var(--paper-shu);
   --shadow: rgba(60, 40, 10, .18);
 }
-.paper-signboard { padding: 10px 8px 8px; text-align: center; background: var(--paper-sheet, #f3ecdc); border: 3px double var(--paper-ink, #2b2620); box-shadow: 0 2px 0 var(--paper-edge, #e4d8bf); }
-.paper-signboard .name { margin-right: -.25em; font-size: 34px; font-weight: 700; letter-spacing: .25em; line-height: 1.3; }
-.paper-signboard .kana { font-size: 11px; letter-spacing: .4em; color: var(--paper-soft, #6d6355); }
 .paper-meters { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .paper-meter { padding: 6px 4px; text-align: center; background: var(--paper-sheet, #f3ecdc); border: 1px solid var(--paper-ink, #2b2620); }
 .paper-meter span { display: block; font-size: 11px; letter-spacing: .2em; color: var(--paper-soft, #6d6355); }
