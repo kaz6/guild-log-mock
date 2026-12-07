@@ -2691,7 +2691,8 @@ function renderSystemMenu() {
 // ── タイトル画面（P-042）。部屋の今の季節・時刻の絵を背景に、題名・ボタン1つ・（P-043 の）「ホーム画面に置く」の空き。★ 文字・帯・位置は仮 ──
 //   背景は部屋の絵（assets/web/home）の今の層を1枚そのまま使う（新しい絵は作らない）。スマホ縦は左右が切れるので、受付嬢の位置（ROOM_RECEPTIONIST_CENTER）を中心にする。
 //   直す場所：題名・ボタンの文字＝下の TITLE_TEXT／帯・位置＝style.css の .title-*
-const TITLE_TEXT = { name: "遠征ギルドログ", start: "はじめる", resume: "つづきから" }; // 題名は未確定（仮）
+//   題名（作者 2026-12-07 23:04 確定。出し方は仮）：小さい行＝author、大きい行＝name。■■■■ は文字の「■」4つのまま（意味づけ・演出はしない）。地方名の置き場は作らない。
+const TITLE_TEXT = { author: "西端ギルド記録員■■■■著", name: "地域の生態とその果てについて", start: "はじめる", resume: "つづきから" };
 function titleBackgroundFile() {
   const season = roomSeasonNow();
   const W = roomWeights(season, roomHourNow());
@@ -2706,6 +2707,7 @@ function renderTitle() {
   el.innerHTML = `
     <img class="title-bg" src="${ROOM_ASSET_DIR}${titleBackgroundFile()}" alt="" draggable="false" style="object-position:${ROOM_RECEPTIONIST_CENTER.toFixed(1)}% 50%">
     <div class="title-band">
+      <p class="title-author">${TITLE_TEXT.author}</p>
       <h1 class="title-name">${TITLE_TEXT.name}</h1>
       <button class="primary-button title-start" type="button">${TITLE_HAS_SAVE ? TITLE_TEXT.resume : TITLE_TEXT.start}</button>
       <div id="titleInstallSlot" class="title-install-slot" hidden></div>
@@ -3887,7 +3889,7 @@ function roomLayerFiles(season, t) {
 //   ★ エルシーの絵（7枚）も先読みの末尾に入れる。ただし roomElsiePlay の「最初に動かすときに読む」（roomElsie.preloaded）は、先読みが間に合わないときの保険としてそのまま残す（旗は先読みでは立てない）。表示用の版（WEB_ASSET_DIR）だけを読む。
 //   ★ 置き場所の無い絵（デフォルメの受付嬢）は読まない。
 const ART_PRELOAD_PARALLEL = 3;
-const artPreload = { started: false, queue: [], active: 0, images: [], urls: [] };
+const artPreload = { started: false, queue: [], active: 0, images: [], urls: [], headCount: 0, loaded: 0 };
 function artPreloadUrls() {
   const season = roomSeasonNow();
   const W = roomWeights(season, roomHourNow());
@@ -3895,14 +3897,19 @@ function artPreloadUrls() {
   const otherLayers = ["spring", "summer", "autumn", "winter"].flatMap((se) => ["morning", "noon", "evening"].flatMap((t) => { const f = roomLayerFiles(se, t); return f.dp ? [f.st, f.dp] : [f.st]; }));
   const portrait = (f) => `${WEB_ASSET_DIR}portrait/${PORTRAIT_FACE_FILES[f]}`;
   const home = (name) => ROOM_ASSET_DIR + name;
+  const interviewArt = [portrait("a"), portrait("b"), portrait("c"), `${WEB_ASSET_DIR}icons/recorder-badge.webp`];
+  const homeArt = [...nowLayers.map(home), home("summer-uketsuke.webp"), ...ROOM_PARTS.map((p) => home(p.img)), home(ROOM_ELSIE_POSES.sleep.img)];
+  // ★ タイトルの次に出る画面の絵を先頭に（P-042 追記2）：保存が無ければ面接（立ち絵 a・b・c とバッジ）、面接を終えていればホーム（今のホームの絵とエルシーの寝姿）。そのあとは P-041 の順
+  const head = state.player?.interviewDone ? homeArt : interviewArt;
   const urls = [
-    portrait("a"), portrait("b"), portrait("c"), `${WEB_ASSET_DIR}icons/recorder-badge.webp`,
-    ...nowLayers.map(home), home("summer-uketsuke.webp"),
-    ...ROOM_PARTS.map((p) => home(p.img)), home(ROOM_ELSIE_POSES.sleep.img),
+    ...head,
+    ...interviewArt,
+    ...homeArt,
     portrait("smile"), portrait("think"),
     ...otherLayers.map(home),
     ...Object.values(ROOM_ELSIE_POSES).map((p) => home(p.img))
   ];
+  artPreload.headCount = new Set(head).size; // 先頭の何枚が「次の画面の絵」か（読み終えたら先に復号しておく）
   return [...new Set(urls)];
 }
 function artPreloadPump() {
@@ -3911,12 +3918,21 @@ function artPreloadPump() {
     img.decoding = "async";
     img.fetchPriority = "low";
     artPreload.active++;
-    const done = () => { artPreload.active--; artPreloadPump(); };
-    img.onload = done;
+    const index = artPreload.images.length; // この絵が先頭から何枚目か
+    const done = () => { artPreload.active--; artPreload.loaded++; artPreloadPump(); };
+    // 次の画面の絵（先頭 headCount 枚）は、読み終えたら先に復号しておく（押したあとの最初の描画を軽くする。ほかの絵は復号しない＝メモリを使いすぎない）
+    img.onload = () => { if (index < artPreload.headCount && img.decode) img.decode().catch(() => {}); done(); };
     img.onerror = done;
     img.src = artPreload.queue.shift();
     artPreload.images.push(img); // 持っておく（読み込みの途中で捨てられない）
   }
+}
+// タイトルのうしろで、次の画面を見えない形で先に組んでおく（P-042 追記2）。いまはホームの窓（roomView。setHomeHtml が最初に作るものと同じ）だけ。
+//   ★ 保存・面接の進み・時計には触れない（窓は DOM を作るだけ。付けない）。面接はその場で HTML を組むだけなので、絵の先読みと復号に任せる。失敗してもゲームは止めない。
+function prewarmNextScreen() {
+  try {
+    if (titleOpen && state.player?.interviewDone && !roomView) roomView = buildRoomView();
+  } catch (error) { console.warn("次の画面の先組みに失敗（無視して続けます）", error); }
 }
 function startArtPreload() {
   if (artPreload.started) return;
@@ -3924,6 +3940,7 @@ function startArtPreload() {
   artPreload.urls = artPreloadUrls();
   artPreload.queue = artPreload.urls.slice();
   artPreloadPump();
+  prewarmNextScreen();
 }
 function scheduleArtPreload() {
   const go = () => setTimeout(startArtPreload, 0);
