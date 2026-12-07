@@ -22,7 +22,8 @@ test("保存が無いとき：タイトルが出て「はじめる」。押す�
   const errors = await openTitle(page);
   const title = page.locator("#titleScreen");
   await expect(title).toBeVisible();
-  await expect(title.getByRole("heading", { name: "遠征ギルドログ" })).toBeVisible();
+  await expect(title.getByRole("heading", { name: "地域の生態とその果てについて" })).toBeVisible();
+  await expect(title.locator(".title-author")).toHaveText("西端ギルド記録員■■■■著"); // 小さい行（■ は文字のまま。P-042 追記2）
   const button = title.getByRole("button");
   await expect(button).toHaveCount(1);
   await expect(button).toHaveText("はじめる");
@@ -94,4 +95,47 @@ test("試験の飛ばし方：__skipTitle があれば（リロードしても�
   await page.waitForTimeout(300);
   await expect(page.locator("#titleScreen")).toBeHidden();
   await expect(page.getByText("ようこそ、西端ギルドへ！").first()).toBeVisible();
+});
+
+// ── P-042 追記2：タイトルの次に出る画面を、タイトルのあいだに先に用意しておく ──
+test("先読みの先頭は『次に出る画面』の絵：保存が無ければ面接の立ち絵 a・b・c とバッジ", async ({ page }) => {
+  await openTitle(page);
+  await page.waitForFunction(() => artPreload.started);
+  const r = await page.evaluate(() => ({ urls: artPreload.urls, head: artPreload.headCount }));
+  expect(r.head).toBe(4);
+  expect(r.urls.slice(0, 4).map((u) => u.split("/").pop())).toEqual([
+    "uketsuke-interview-a.webp", "uketsuke-interview-b.webp", "uketsuke-interview-c.webp", "recorder-badge.webp"]);
+  // 面接のあとのホームの絵もそのあとに並ぶ（今までの順は保つ。重複なし）
+  expect(r.urls).toContain("assets/web/home/summer-uketsuke.webp");
+  expect(new Set(r.urls).size).toBe(r.urls.length);
+  // 面接の前はホームの窓を組まない
+  expect(await page.evaluate(() => roomView)).toBeNull();
+});
+
+test("保存があるとき：先読みの先頭はホームの絵とエルシーの寝姿。ホームの窓を先に組む（付けない・保存は動かさない）", async ({ page }) => {
+  await freshPage(page);
+  await interview(page, "カズ");
+  await page.goto(TITLE_URL);
+  await page.waitForFunction(() => artPreload.started);
+  const before = await page.evaluate(() => localStorage.getItem("expeditionGuildLogMockV011"));
+  const r = await page.evaluate(() => ({ urls: artPreload.urls, head: artPreload.headCount, sleep: ROOM_ELSIE_POSES.sleep.img, built: !!roomView, attached: !!roomView?.isConnected }));
+  expect(r.urls[0]).toMatch(/^assets\/web\/home\//); // 面接の立ち絵ではなくホームの絵から
+  expect(r.urls.slice(0, r.head)).toContain("assets/web/home/" + r.sleep);
+  expect(r.urls.slice(0, r.head).some((u) => u.includes("uketsuke-interview"))).toBe(false);
+  expect(r.built, "タイトルのうしろでホームの窓を組んでおく").toBe(true);
+  expect(r.attached, "まだ画面には付けない").toBe(false);
+  await page.waitForTimeout(1200);
+  expect(await page.evaluate(() => localStorage.getItem("expeditionGuildLogMockV011")), "先組みで保存が動いた").toBe(before);
+  // 押すと、先に組んだ窓がそのまま付く（作り直さない）
+  await page.evaluate(() => { roomView.dataset.mark = "prewarmed"; });
+  await page.locator("#titleScreen .title-start").click();
+  await page.waitForTimeout(300);
+  expect(await page.evaluate(() => ({ mark: roomView.dataset.mark, attached: roomView.isConnected, route }))).toEqual({ mark: "prewarmed", attached: true, route: "home" });
+});
+
+test("先読みが済んでいなくても、押せばすぐ次の画面が出る（待たせない）", async ({ page }) => {
+  await openTitle(page);
+  await page.route("**/assets/web/**", (route) => route.abort()); // 絵の読み込みは全部失敗する形でも
+  await page.locator("#titleScreen .title-start").click();
+  await expect(page.getByText("ようこそ、西端ギルドへ！").first()).toBeVisible({ timeout: 2000 });
 });
