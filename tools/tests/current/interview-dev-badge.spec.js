@@ -3,7 +3,7 @@
 // ★ Mock初期化は ?dev=1 のときだけ面接の画面の下の端に出る（?dev なしでは出ない）。処理はホームの下の道具の並びと同じ resetMockData。
 // ★ バッジの絵（assets/web/icons/recorder-badge.webp。元の絵は assets/icons/recorder-badge.png）は台本の step 7（「そして、こちらが【記録員バッジ】！」）の1か所だけ。
 const { test, expect } = require("@playwright/test");
-const { freshPage, PLAIN_URL } = require("../helpers/app");
+const { freshPage, skipTitle, PLAIN_URL } = require("../helpers/app");
 
 async function clickButton(page, name) {
   const target = page.getByRole("button", { name, exact: true }).first();
@@ -57,6 +57,7 @@ test.describe("面接の Mock初期化とバッジの絵（P-039）", () => {
   });
 
   test("?dev なし：面接の画面に Mock初期化は出ない（どの step でも）", async ({ page }) => {
+    await skipTitle(page); // タイトル画面は飛ばす（P-042）
     await page.goto(PLAIN_URL);
     await page.evaluate(() => { try { localStorage.clear(); } catch (e) { /* 私用モード等 */ } });
     await page.goto(PLAIN_URL);

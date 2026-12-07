@@ -1,11 +1,12 @@
 // Mock の道具は既定では出さない。?dev=1 のときだけ出す（EX-158：外部のテスターに渡す版）。
 const { test, expect } = require("@playwright/test");
-const { PLAIN_URL, URL: DEV_URL, REPO, interview } = require("../helpers/app");
+const { PLAIN_URL, URL: DEV_URL, REPO, interview, skipTitle } = require("../helpers/app");
 const http = require("http");
 const fs = require("fs");
 const nodePath = require("path");
 
 async function open(page, url) {
+  await skipTitle(page); // タイトル画面は飛ばす（P-042）
   const errors = [];
   page.on("pageerror", (e) => errors.push("pageerror: " + e.message));
   page.on("console", (m) => { if (m.type() === "error") errors.push("console.error: " + m.text()); });

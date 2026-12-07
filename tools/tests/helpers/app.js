@@ -12,6 +12,7 @@ const URL = `${PLAIN_URL}?dev=1`;
 //     「遠征開始が押せない」で2回中断した（負傷と回復待ちが溜まったため）。
 //     **1テスト＝1つまっさらな状態**にして、その形を構造的に避ける。
 async function freshPage(page) {
+  await skipTitle(page);
   const errors = [];
   page.on("pageerror", (e) => errors.push("pageerror: " + e.message));
   page.on("console", (m) => { if (m.type() === "error") errors.push("console.error: " + m.text()); });
@@ -20,6 +21,13 @@ async function freshPage(page) {
   await page.reload();
   await page.waitForTimeout(400);
   return errors;
+}
+
+// ★ タイトル画面（2026-12-07・P-042）は試験では飛ばす。init script はこの page の以後の移動・リロードのすべてで効く
+//   ＝freshPage を先に呼んでから goto(PLAIN_URL) する試験も、リロードする試験もそのまま動く。タイトルの試験だけ `?title=1` で出す。
+//   freshPage を通らずに page.goto する試験は、goto の前にこれを呼ぶ。
+async function skipTitle(page) {
+  await page.addInitScript(() => { window.__skipTitle = true; });
 }
 
 // 面接を通す（2026-10-23・EX-162 で台本の確定稿に合わせた）。
@@ -139,4 +147,4 @@ async function waitForReturn(page, reportsBefore, timeoutMs = 30_000) {
   await page.waitForTimeout(600);
 }
 
-module.exports = { REPO, URL, PLAIN_URL, freshPage, interview, boardTitles, seedClearedQuests, departQuest, waitForReturn };
+module.exports = { REPO, URL, PLAIN_URL, skipTitle, freshPage, interview, boardTitles, seedClearedQuests, departQuest, waitForReturn };
