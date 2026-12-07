@@ -3603,7 +3603,7 @@ function roomElsiePlay(name) {
   roomElsie.scene = null;
   if (!roomView) return;
   if (prefersReducedMotion()) { syncRoomElsie(roomView); return; }
-  if (!roomElsie.preloaded) { // 走る・出迎えの絵は、起動後の先読み（startArtPreload。P-041）が済んでいなければ、最初に動かすときにここで読み込む
+  if (!roomElsie.preloaded) { // 走る・出迎えの絵は最初に動かすときに読み込む（ふだんは寝姿の1枚だけ）。起動後の先読み（startArtPreload。P-041）が間に合っていなくても、ここで先に取りにいく（済んでいれば同じ絵の再要求＝キャッシュから出る）
     roomElsie.preloaded = true;
     Object.values(ROOM_ELSIE_POSES).forEach((p) => { new Image().src = ROOM_ASSET_DIR + p.img; });
   }
@@ -3832,7 +3832,7 @@ function roomLayerFiles(season, t) {
 // ── 絵の先読み（2026-12-07・P-041）────────────────────────────────────────────
 //   最初の画面を描いて load が済んだあとに、これから要る絵を「すぐ要る順」に読み込んでおく。最初の画面の表示は遅らせない（load のあと・fetchPriority は low・同時に3枚まで）。
 //   順：面接の立ち絵の3枚とバッジ → 今のホームの絵（背景・受付嬢・寝床・ペン・寝姿）→ 立ち絵の残り2枚 → ほかの季節・時刻の層 → エルシーの残りの絵。
-//   ★ エルシーの絵の先読み（以前は最初に動かすときに読んでいた。roomElsie.preloaded）もここに統合した。表示用の版（WEB_ASSET_DIR）だけを読む。
+//   ★ エルシーの絵（7枚）も先読みの末尾に入れる。ただし roomElsiePlay の「最初に動かすときに読む」（roomElsie.preloaded）は、先読みが間に合わないときの保険としてそのまま残す（旗は先読みでは立てない）。表示用の版（WEB_ASSET_DIR）だけを読む。
 //   ★ 置き場所の無い絵（デフォルメの受付嬢）は読まない。
 const ART_PRELOAD_PARALLEL = 3;
 const artPreload = { started: false, queue: [], active: 0, images: [], urls: [] };
@@ -3869,7 +3869,6 @@ function artPreloadPump() {
 function startArtPreload() {
   if (artPreload.started) return;
   artPreload.started = true;
-  roomElsie.preloaded = true;
   artPreload.urls = artPreloadUrls();
   artPreload.queue = artPreload.urls.slice();
   artPreloadPump();

@@ -130,7 +130,7 @@ test.describe("表示用の絵と先読み（P-041）", () => {
       imgs: artPreload.images.map((i) => ({ src: i.getAttribute("src") ?? i.src, ok: i.complete && i.naturalWidth > 0 })),
       elsie: roomElsie.preloaded
     }));
-    expect(r.elsie, "エルシーの先読みの旗（以前の roomElsie.preloaded）も立つ").toBe(true);
+    expect(r.elsie, "roomElsiePlay の「最初に動かすときに読む」はそのまま残る（先読みでは旗を立てない＝先読みが間に合わなくても保険が働く）").toBe(false);
     expect(r.imgs.length).toBe(r.urls.length);
     expect(r.imgs.every((i) => i.ok), "読み込めなかった絵が無い").toBe(true);
     const names = r.urls.map((u) => u.replace(/^assets\/web\//, ""));
