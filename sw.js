@@ -89,7 +89,7 @@ async function cacheAssets(urls) {
       const url = new URL(u, self.location);
       if (url.origin !== self.location.origin || !url.pathname.startsWith(BASE_PATH) || url.pathname.startsWith(BASE_PATH + "trial/")) continue;
       if (await cache.match(url.href, { ignoreVary: true })) continue; // もう覚えている
-      const res = await fetch(url.href);
+      const res = await fetch(url.href, { cache: "no-cache" }); // 端末の HTTP キャッシュに古い版が残っていないか確かめてから覚える（変わっていなければ 304＝通信は増えない）
       if (!res.ok || disabled) continue;
       await cache.put(url.href, res);
       if (!url.pathname.startsWith(BASE_PATH + "assets/web/")) await dropOlderVersions(cache, url.href);
@@ -101,7 +101,8 @@ async function cacheFirst(req) {
   const cache = await caches.open(CACHE_NAME);
   const hit = await cache.match(req, { ignoreVary: true });
   if (hit) return hit;
-  const res = await fetch(req);
+  // 覚えるものは、端末の HTTP キャッシュ（GitHub Pages は max-age=600）に残った古い版ではなく、確かめた新しいものにする（変わっていなければ 304）
+  const res = await fetch(req.url, { cache: "no-cache" });
   if (res.ok && !disabled) cache.put(req, res.clone()).catch(() => {});
   return res;
 }

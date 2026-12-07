@@ -15,7 +15,7 @@ const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; ch
 
 // GitHub Pages に似せた静的サーバ。★ assets/web は HTTP キャッシュさせない（ゼロ回なら Service Worker のキャッシュだけが理由と言える）。それ以外は max-age=600（本番と同じ）。
 function startServer() {
-  const s = { down: false, hits: [], replace: [], delay: {}, server: null, base: "" };
+  const s = { down: false, hits: [], replace: [], delay: {}, override: {}, assetCacheControl: "no-store", server: null, base: "" };
   s.server = http.createServer((req, res) => {
     if (s.down) { req.socket.destroy(); return; }
     const u = new URL(req.url, "http://x");
@@ -30,14 +30,14 @@ function startServer() {
   return new Promise((resolve) => s.server.listen(0, "127.0.0.1", () => { s.base = `http://127.0.0.1:${s.server.address().port}${MOUNT}`; resolve(s); }));
 }
 function respond(req, res, rel, file, s) {
-  let body = fs.readFileSync(file);
+  let body = s.override[rel] || fs.readFileSync(file);
   if (rel === "sw.js" || rel === "index.html") {
     let text = body.toString("utf8");
     for (const [from, to] of s.replace) if (text.includes(from)) text = text.split(from).join(to);
     body = Buffer.from(text, "utf8");
   }
   const etag = `"${body.length.toString(16)}-${require("crypto").createHash("md5").update(body).digest("hex").slice(0, 8)}"`;
-  const headers = { "Content-Type": TYPES[path.extname(file)] || "application/octet-stream", ETag: etag, "Cache-Control": rel.startsWith("assets/web/") ? "no-store" : "max-age=600" };
+  const headers = { "Content-Type": TYPES[path.extname(file)] || "application/octet-stream", ETag: etag, "Cache-Control": rel.startsWith("assets/web/") ? s.assetCacheControl : "max-age=600" };
   if (req.headers["if-none-match"] === etag) { res.writeHead(304, headers); res.end(); return; }
   res.writeHead(200, headers);
   res.end(req.method === "HEAD" ? undefined : body);
@@ -190,6 +190,27 @@ test.describe("Service Worker（P-043）", () => {
       await expect.poll(async () => (await swInfo(page)).caches, { timeout: 15000 }).toEqual(["other-app-cache"]);
       await page.goto(s.base); // 新しい版の Service Worker が受け持ち、新しい版のキャッシュに覚える
       await expect.poll(async () => (await swInfo(page)).caches, { timeout: 15000 }).toEqual(["guild-log-test-b", "other-app-cache"]);
+    } finally { s.server.close(); }
+  });
+
+  test("絵を差し替えて版を上げたとき、端末の HTTP キャッシュ（max-age）に残った古い絵ではなく、確かめた新しい絵を覚える", async ({ page }) => {
+    const s = await startServer();
+    try {
+      s.assetCacheControl = "max-age=600"; // 本番（GitHub Pages）と同じ。端末の HTTP キャッシュが古い絵を持ちうる
+      s.replace = [['const SW_VERSION = "2026-12-08-1"', 'const SW_VERSION = "test-a"']];
+      await openOnServer(page, s);
+      await waitCached(page);
+      const FILE = "assets/web/portrait/uketsuke-interview-a.webp";
+      s.override[FILE] = Buffer.from("NEW-IMAGE-BYTES"); // 絵を差し替えた
+      s.replace = [['const SW_VERSION = "2026-12-08-1"', 'const SW_VERSION = "test-b"']]; // 版を上げた
+      await page.evaluate(() => navigator.serviceWorker.getRegistration().then((r) => r.update()));
+      await expect.poll(async () => (await swInfo(page)).caches, { timeout: 15000 }).not.toContain("guild-log-test-a");
+      await page.goto(s.base);
+      await expect.poll(() => page.evaluate(async (file) => {
+        const c = await caches.open("guild-log-test-b");
+        const hit = await c.match(new URL(file, location.href).href, { ignoreVary: true });
+        return hit ? await hit.text() : "（まだ）";
+      }, FILE), { timeout: 15000 }).toBe("NEW-IMAGE-BYTES");
     } finally { s.server.close(); }
   });
 
