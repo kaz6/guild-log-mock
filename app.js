@@ -2713,10 +2713,75 @@ function renderTitle() {
       <div id="titleInstallSlot" class="title-install-slot" hidden></div>
     </div>`;
   el.querySelector(".title-start").addEventListener("click", closeTitle);
+  renderInstallSlot(); // 「ホーム画面に置く」（P-043）。置ける端末のときだけ出す
   el.hidden = false;
   document.body.classList.add("title-open");
   el.querySelector(".title-start").focus({ preventScroll: true });
 }
+// ── 「ホーム画面に置く」（2026-12-08・P-043。★ 文言はすべて仮＝作者未確認。ボタンの名前だけ作者の言葉）──
+//   タイトル画面の #titleInstallSlot に出す。出し分け：
+//   ・すでにホーム画面から開いている（standalone）→ 出さない
+//   ・Android の Chrome など（beforeinstallprompt が来た）→ 押すとその案内を出す（使えるのは1回きり）
+//   ・iPhone・iPad の Safari → 押すと「共有ボタン → ホーム画面に追加」の手順を出す（案内を呼ぶ道具が無いので、手順の文だけ）
+//   ・どちらにも当たらない（PC・iPhone の Chrome など）→ 出さない
+//   ★ beforeinstallprompt は app.js より先に来うるので、index.html の head が先に受けて預ける（window.__earlyInstallPrompt）。ここは起動時にそれを引き取り、あとから来る分は下の listener で受ける。
+const TITLE_INSTALL_TEXT = {
+  button: "ホーム画面に置く",
+  iosSteps: "共有ボタン（四角から上向きの矢印）を押して、「ホーム画面に追加」を選んでください。",
+  iosNote: "Safari で遊んだ記録は、ホーム画面から開くと引き継がれません。"
+};
+let installPromptEvent = window.__earlyInstallPrompt || null; // index.html の head が先に受けて預けたもの（app.js より先に来ていた分）
+function isStandaloneDisplay() {
+  try {
+    return window.matchMedia?.("(display-mode: standalone)").matches === true || navigator.standalone === true;
+  } catch (_) { return false; }
+}
+function isIosSafari() {
+  const ua = navigator.userAgent || "";
+  const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1); // iPadOS はデスクトップ表示だと Macintosh を名のる
+  return ios && /Safari/.test(ua) && !/CriOS|FxiOS|EdgiOS|OPiOS/.test(ua); // 他のブラウザ・アプリ内の表示は手順が違うので出さない
+}
+function installMode() {
+  if (isStandaloneDisplay()) return null;
+  if (installPromptEvent) return "prompt";
+  return isIosSafari() ? "ios" : null;
+}
+function renderInstallSlot() {
+  const slot = document.getElementById("titleInstallSlot");
+  if (!slot || !titleOpen) return;
+  const mode = installMode();
+  if (!mode) { slot.hidden = true; slot.dataset.mode = ""; slot.replaceChildren(); return; }
+  if (slot.dataset.mode === mode) { slot.hidden = false; return; } // 描き直さない（押し損じを防ぐ）
+  slot.dataset.mode = mode;
+  slot.innerHTML = mode === "ios"
+    ? `<button class="secondary-button title-install" type="button" aria-expanded="false">${TITLE_INSTALL_TEXT.button}</button>
+       <div class="title-install-guide" hidden><p>${TITLE_INSTALL_TEXT.iosSteps}</p><p>${TITLE_INSTALL_TEXT.iosNote}</p></div>`
+    : `<button class="secondary-button title-install" type="button">${TITLE_INSTALL_TEXT.button}</button>`;
+  const button = slot.querySelector(".title-install");
+  if (mode === "ios") {
+    const guide = slot.querySelector(".title-install-guide");
+    button.addEventListener("click", () => {
+      guide.hidden = !guide.hidden;
+      button.setAttribute("aria-expanded", guide.hidden ? "false" : "true");
+    });
+  } else {
+    button.addEventListener("click", async () => {
+      const event = installPromptEvent;
+      if (!event) return;
+      installPromptEvent = null; // 案内を呼べるのは1回きり
+      try { await event.prompt(); await event.userChoice; } catch (_) { /* 案内が出せなくても遊べる */ }
+      renderInstallSlot();
+    });
+  }
+  slot.hidden = false;
+}
+window.addEventListener("beforeinstallprompt", (event) => {
+  event.preventDefault(); // ブラウザ自前の案内は出さない（出すのはタイトルのボタンだけ）
+  installPromptEvent = event;
+  renderInstallSlot();
+});
+window.addEventListener("appinstalled", () => { installPromptEvent = null; renderInstallSlot(); });
+
 function closeTitle() {
   if (!titleOpen) return;
   titleOpen = false;
@@ -3942,8 +4007,37 @@ function startArtPreload() {
   artPreloadPump();
   prewarmNextScreen();
 }
+// ── Service Worker の登録（2026-12-08・P-043）。2回目からは assets/web の絵を端末から出す。中身・版の上げ方・外し方は sw.js の先頭。──
+//   ★ http(s) のときだけ（file:// と trial/ は対象外。trial/ は sw.js が素通しにする）。登録に失敗しても遊べる。
+//   ★ ?sw=off：この端末の Service Worker とキャッシュを消して、この回は登録しない（外し方②）。
+//   ★ 最初に開いたときは、Service Worker が効きはじめる前に読み込まれたものがあるので、絵の先読みの一覧・今のページ・js・css を渡して覚え直してもらう（2回目に端末から出すため）。
+function registerServiceWorker() {
+  if (!("serviceWorker" in navigator) || !/^https?:$/.test(location.protocol)) return;
+  let off = false;
+  try { off = new URLSearchParams(location.search).get("sw") === "off"; } catch (_) { /* 既定どおり登録する */ }
+  if (off) {
+    navigator.serviceWorker.controller?.postMessage({ type: "disable" }); // 受け持ち中の SW に「何も覚えるな」（外している最中にキャッシュが作り直されないように）
+    navigator.serviceWorker.getRegistrations()
+      .then((regs) => Promise.all(regs.map((r) => r.unregister())))
+      .then(() => (window.caches ? caches.keys() : []))
+      .then((names) => Promise.all(names.filter((n) => n.startsWith("guild-log-")).map((n) => caches.delete(n))))
+      .catch(() => {});
+    return;
+  }
+  navigator.serviceWorker.register("sw.js", { scope: "./" })
+    .then(() => navigator.serviceWorker.ready)
+    .then((registration) => {
+      // 覚え直してもらうもの：絵の先読みの一覧／今開いているページ／読み込んだ js・css（通信が無いときに開けるように）
+      const shell = performance.getEntriesByType("resource")
+        .filter((e) => (e.initiatorType === "script" || e.initiatorType === "link") && /\.(js|css)$/.test(new URL(e.name).pathname))
+        .map((e) => e.name);
+      const urls = [location.href.split("#")[0], ...shell, ...artPreload.urls.map((u) => new URL(u, location.href).href)]; // 開けなくなると困るもの（ページ・js・css）を先に
+      if (registration.active) registration.active.postMessage({ type: "cache-assets", urls });
+    })
+    .catch((error) => console.warn("Service Worker を登録できません（無視して続けます）", error));
+}
 function scheduleArtPreload() {
-  const go = () => setTimeout(startArtPreload, 0);
+  const go = () => setTimeout(() => { registerServiceWorker(); startArtPreload(); }, 0); // ★ 順は入れ替えない：?sw=off のとき、絵を読みはじめる前に Service Worker を止める。登録の続きは非同期なので、先読みの一覧はそれまでに出来ている
   if (document.readyState === "complete") go(); else window.addEventListener("load", go, { once: true });
 }
 
