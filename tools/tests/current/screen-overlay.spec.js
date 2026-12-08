@@ -11,7 +11,7 @@ test.describe("重ね窓（P-033）", () => {
     await interview(page);
     await expect(overlay(page)).toBeHidden();
     await expect(page.locator("#screenBody")).toBeEmpty();
-    await expect(page.locator("#app .reception")).toHaveCount(1); // ホームの全体（下の受付嬢の欄）は窓が閉じているときだけ
+    await expect(page.locator("#app .sticky-note")).toHaveCount(1); // ホームの全体（部屋の上の付箋）は窓が閉じているときだけ（P-050：部屋の下の受付嬢の欄は消えたので、付箋で見る）
 
     await page.locator('[data-room-object="board"]').click({ force: true });
     expect(await page.evaluate(() => route)).toBe("quests");
@@ -19,7 +19,7 @@ test.describe("重ね窓（P-033）", () => {
     await expect(page.locator("#screenBody .quest-card").first()).toBeVisible(); // 画面の中身は窓の中
     await expect(page.locator("#app .quest-card")).toHaveCount(0);                // ホーム側（#app）には描かない
     await expect(page.locator("#app .room-stage")).toHaveCount(1);                // 部屋は下に残る
-    await expect(page.locator("#app .reception")).toHaveCount(0);                  // 札やカード類は二重に持たない
+    await expect(page.locator("#app .sticky-note")).toHaveCount(0);                 // 札やカード類は二重に持たない
     await page.locator("#screenClose").click();
 
     await page.locator('[data-room-object="shelf"]').click({ force: true });
@@ -72,7 +72,7 @@ test.describe("重ね窓（P-033）", () => {
       await expect(overlay(page), `${i}: 閉じる`).toBeHidden();
       expect(await page.evaluate(() => route), `${i}: route`).toBe("home");
       await expect(page.locator("#screenBody"), `${i}: 中身を捨てる`).toBeEmpty();
-      await expect(page.locator("#app .reception"), `${i}: ホームの全体が戻る`).toHaveCount(1);
+      await expect(page.locator("#app .sticky-note"), `${i}: ホームの全体が戻る`).toHaveCount(1);
       expect(await page.evaluate(() => document.querySelector(".room-stage").dataset.mark), `${i}: 部屋を作り直さない`).toBe("same");
     }
     expect(errors).toEqual([]);
@@ -270,14 +270,14 @@ test.describe("重ね窓（P-033）", () => {
     expect(errors).toEqual([]);
   });
 
-  test("部屋の下：ギルドの財布の欄は無い（所持金と棚は帳簿の窓にある）。残るのは受付嬢の欄まで", async ({ page }) => {
+  test("部屋の下：ギルドの財布の欄は無い（所持金と棚は帳簿の窓にある）。受付嬢の欄も無い（P-050）", async ({ page }) => {
     const errors = await freshPage(page);
     await interview(page);
     await page.evaluate(() => { state.moneyLedger = [{ amount: -30, label: "酒樽の代金" }]; saveState(); render(); });
     await expect(page.locator("#app .wallet-card")).toHaveCount(0);
     await expect(page.locator("#app [data-money]")).toHaveCount(0);
     await expect(page.locator("#app .wallet-stock")).toHaveCount(0);
-    await expect(page.locator("#app .reception")).toHaveCount(1); // 受付嬢の欄は P-050 で窓へ移すまで残す
+    await expect(page.locator("#app .reception")).toHaveCount(0); // 受付嬢の欄は P-050 で窓へ移した（受付嬢を押して開く窓の中。home-notices.spec.js）
     await page.locator('[data-room-object="papers"]').click({ force: true });
     await page.locator(".room-bubble-item", { hasText: "帳簿" }).click();
     await expect(page.locator("#screenBody .wallet-card [data-money]")).toHaveCount(1);

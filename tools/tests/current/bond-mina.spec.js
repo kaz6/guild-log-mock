@@ -7,7 +7,7 @@ const { test, expect } = require("@playwright/test");
 const { freshPage, interview, seedClearedQuests } = require("../helpers/app");
 
 const talk = (page) => page.locator("[data-bond-talk]");
-const home = async (page) => { await page.evaluate(() => setRoute("home")); await page.waitForTimeout(150); };
+const home = async (page) => { await page.evaluate(() => { setRoute("home"); openHomeNotice("bond"); }); await page.waitForTimeout(150); }; // P-050：知らせは受付嬢の窓の中に出る。ホームへ戻って、窓で絆の知らせを開く
 async function readTalk(page) {
   const texts = [await talk(page).locator("h3").innerText()];
   for (let i = 0; i < 6; i++) {

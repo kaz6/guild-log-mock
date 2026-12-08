@@ -3,7 +3,14 @@
 // ★ 「入口は部屋のペン／帯もバッジも画面のどこにも無い／持っていないあいだは報告メモだけ／最初の綴じの促しはペンを指す」を見る。
 //   ★ 「記録を綴じる」の入口はメニューだけ（ホームのカード・ペンの吹き出しには無い）という P-035 の決まりは保つ。
 const { test, expect } = require("@playwright/test");
-const { freshPage, interview } = require("../helpers/app");
+const { freshPage, interview, openNotice } = require("../helpers/app");
+// 最初の綴じの促し（#bindPrompt）は、P-050 で部屋の下から受付嬢の窓の知らせになった。窓を開いて数え、閉じてホームへ戻す（開かずに「無い」を見ると、出ていても素通りする）
+const bindPromptCount = async (page) => {
+  await openNotice(page, "bind");
+  const n = await page.locator("#bindPrompt").count();
+  await page.evaluate(() => setRoute("home"));
+  return n;
+};
 
 const BAND = ["#recorderBadge", "#recorderBadgeRoot", ".sidebar", ".topbar", ".brand", "#viewTitle", "#resetButton"];
 const bandCount = (page) => page.evaluate((sels) => sels.map((s) => document.querySelectorAll(s).length), BAND);
@@ -88,9 +95,11 @@ test.describe("システムメニューと部屋のペン（P-038）", () => {
     expect(await page.evaluate(() => [...document.querySelectorAll("#app button")].filter((b) => b.textContent.includes("記録を綴じる")).length)).toBe(0);
     await expect(page.locator(".room-bubble")).toHaveCount(0);
     // 受付嬢の促しの文はホームに残っている（文は変えていない）。ボタンは無い
+    await openNotice(page, "bind"); // P-050：受付嬢の窓の知らせ
     await expect(page.locator("#bindPrompt")).toContainText("最初の報告書、お疲れさまでした。記録は、区切りのいいところで綴じておくといいですよ。");
     await expect(page.locator("#bindPrompt")).toContainText("綴じておけば、あとで何かあっても、そこまでは戻れますから。");
     await expect(page.locator("#bindPrompt button")).toHaveCount(0);
+    await page.evaluate(() => setRoute("home"));
     // メニューから綴じる
     expect(await page.evaluate(() => readBoundBooks().length)).toBe(0);
     await penClick(page);
@@ -110,7 +119,7 @@ test.describe("システムメニューと部屋のペン（P-038）", () => {
     expect(second[1]).toBe(first[0]);
     // 閉じてホームへ戻ると、綴じた一行は捨てられ、促し（一度も綴じていない間だけ）も消える
     await page.locator("#screenClose").click();
-    await expect(page.locator("#bindPrompt")).toHaveCount(0);
+    expect(await bindPromptCount(page), "促しは消えた").toBe(0);
     expect(errors).toEqual([]);
   });
 
@@ -137,6 +146,9 @@ test.describe("システムメニューと部屋のペン（P-038）", () => {
     // 返却のあと：持っていない。ペンは押せて、メニューは報告メモだけ
     expect(await page.evaluate(() => hasRecorderBadge())).toBe(false);
     await expect(page.getByRole("button", { name: "記録を綴じる" })).toHaveCount(0);
+    // P-050：運営不能の受付嬢の言葉は、自動で開いた受付嬢の窓の中で読む。読み終えたら窓を閉じて、部屋のペンを押す
+    await page.locator("#screenClose").click();
+    expect(await page.evaluate(() => route)).toBe("home");
     await penClick(page);
     await expect(page.locator("#screenOverlay")).toBeVisible();
     expect(await page.evaluate(() => route)).toBe("menu");
@@ -160,7 +172,7 @@ test.describe("システムメニューと部屋のペン（P-038）", () => {
     await page.evaluate(() => { state.stickyDismissed = {}; render(); });
     // 最初の報告書を開いた直後：「届いた報告書を読んでみましょう」は済み、促しが出ていて、ペンが次の物
     expect(await page.evaluate(() => currentStickyNote()?.id ?? null)).toBeNull();
-    await expect(page.locator("#bindPrompt")).toBeVisible();
+    expect(await bindPromptCount(page), "促しが出ている").toBe(1);
     expect(await penState(page)).toMatchObject({ next: true, nudge: false, pool: "pen" });
     const cfg = await page.evaluate(() => ({ ms: ROOM_NEXT.nudgeMs, period: ROOM_NEXT.nudgePeriodMs }));
     expect(cfg).toEqual({ ms: 8000, period: 2500 });
@@ -177,7 +189,7 @@ test.describe("システムメニューと部屋のペン（P-038）", () => {
     await penClick(page);
     await page.getByRole("button", { name: "記録を綴じる", exact: true }).click();
     await page.locator("#screenClose").click();
-    await expect(page.locator("#bindPrompt")).toHaveCount(0);
+    expect(await bindPromptCount(page), "促しは消えた").toBe(0);
     await page.waitForTimeout(300);
     expect(await penState(page)).toMatchObject({ next: false, nudge: false, pool: "" });
     expect(errors).toEqual([]);
@@ -193,7 +205,7 @@ test.describe("システムメニューと部屋のペン（P-038）", () => {
       state.stickyDismissed = {}; saveState(); render();
     });
     expect(await page.evaluate(() => currentStickyNote()?.id ?? null)).toBe("firstCreature");
-    await expect(page.locator("#bindPrompt")).toBeVisible();
+    expect(await bindPromptCount(page), "促しが出ている").toBe(1);
     expect(await penState(page)).toMatchObject({ next: false, pool: "book" });
     // 付箋を剝がすと、促しが出ているのでペンが次の物
     await page.locator(".sticky-note").click();

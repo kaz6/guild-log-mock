@@ -38,8 +38,9 @@ test("出会う前は出ない／最初の枠が立った封で一言が出て�
   expect(await navShown(page), "封のあとの目録").toBe(true);
 
   // 読むまではホームにも残る。読んだら消え、目録は出たまま
-  await page.evaluate(() => setRoute("home"));
-  expect(await page.locator("[data-ecology-book]").count(), "ホームにも残る").toBe(1);
+  // P-050：ホームの下のカードは受付嬢の窓の中の知らせになった。ホームへ戻って、窓で生態目録の新着を開く
+  await page.evaluate(() => { setRoute("home"); openHomeNotice("ecology"); });
+  expect(await page.locator("[data-ecology-book]").count(), "ホーム（受付嬢の窓）にも残る").toBe(1);
   expect(await bookTouchable(page), "封のあとの本").toBe(true);
   for (let i = 0; i < 5 && await page.locator("[data-ecology-book] .window-next").isVisible(); i++) {
     await page.locator("[data-ecology-book] .window-next").click();

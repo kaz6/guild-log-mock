@@ -28,6 +28,8 @@ test.describe.serial("CLAUDE.md の動作確認8項目", () => {
 
   test("② 名前入力・志望動機を終えるとホーム画面（受付嬢）に移る", async () => {
     await interview(page, "カズ");
+    // P-050：受付嬢の欄（「依頼を選ぶ」）は部屋の下から受付嬢の窓へ移った。受付嬢の窓を開いて見る（次の ③ はこの窓のボタンを押す）
+    await page.evaluate(() => openHomeNotices());
     const txt = await page.evaluate(() => document.body.innerText);
     expect(txt).toContain("依頼を選ぶ");
     // P-049：報告書棚・ギルドの財布の欄は部屋の下から無くなった（書類の山・帳簿の窓へ移した）

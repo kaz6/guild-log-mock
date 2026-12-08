@@ -973,7 +973,7 @@ const app = document.getElementById("app");
 //   ★ 各画面の描画は `screenHost()` に書く（窓が開いていれば #screenBody・開いていなければ #app）。画面の中身・route・setRoute の使い方は変えない。
 //   ★ 窓が開いているあいだ、下のホームは部屋だけを残す（renderHome の先頭）。ホームの下の札・カード類を二重に持たない。閉じるとホームの全体が戻る。
 //   閉じる：右上の × ／ 窓の外（暗い所）／ Esc。どれも setRoute("home")。
-const OVERLAY_ROUTES = ["quests", "adventurers", "observations", "ecology", "ledger", "reports", "report", "result", "menu"]; // menu＝システムメニュー（P-035。P-038 から入口は部屋のペン）／reports＝届いた報告書の一覧（P-049。入口は部屋の書類の山。ホームの報告書棚の欄の中身をそのまま移した）
+const OVERLAY_ROUTES = ["quests", "adventurers", "observations", "ecology", "ledger", "reports", "report", "result", "menu", "notices"]; // menu＝システムメニュー（P-035。P-038 から入口は部屋のペン）／reports＝届いた報告書の一覧（P-049。入口は部屋の書類の山。ホームの報告書棚の欄の中身をそのまま移した）
 const screenOverlayEl = document.getElementById("screenOverlay");
 const screenBodyEl = document.getElementById("screenBody");
 function screenOverlayOpen() { return OVERLAY_ROUTES.includes(route); }
@@ -2820,6 +2820,10 @@ function render() {
   if (route !== "report") stampedNowReportId = null; // 判子の直後の表示も、画面を離れたら捨てる
   if (route !== "home" && !screenOverlayOpen()) roomState.fadeArmed = true; // ホームを離れたら、次に開くとき受付嬢をフェードで出す（P-015）。重ね窓（P-033）のあいだは部屋が残るので離れていない
 
+  // ★ 運営不能（P-050 の追記2）：受付嬢の窓が自動で開いて出る（押さなくても出る＝見落とさせない）。開くのは、運営不能になった最初にホームを描くとき1度だけ
+  //   （閉じたあとは、受付嬢か吹き出しを押せばまた開く。閉じさせない形にすると、部屋を見られなくなる）
+  if (!state.gameOver) gameOverWindowShown = false;
+  else if (!gameOverWindowShown && route === "home") { gameOverWindowShown = true; noticeOpenId = null; route = "notices"; }
   syncScreenOverlay(); // 重ね窓を開ける・閉じる（P-033）。画面の描画より前に
   if (route === "home" || screenOverlayOpen()) renderHome(); // 窓が開いているときは部屋だけ（renderHome の先頭）
   if (screenOverlayJustClosed) { screenOverlayJustClosed = false; roomReturnedFromWindow(); }
@@ -2829,6 +2833,7 @@ function render() {
   if (route === "ecology") renderEcologyRecord();
   if (route === "ledger") renderLedger();
   if (route === "reports") renderReports();
+  if (route === "notices") renderNotices();
   if (route === "report") renderReportDetail(state.activeReportId);
   if (route === "result") renderResult(nextResultReportId());
   if (route === "menu") renderSystemMenu();
@@ -3836,7 +3841,7 @@ const ROOM_OBJECTS = [
   { id: "pile", label: "書類の山", x: 55.33, y: 84, w: 8.67, h: 12, act: () => openReportShelf() },
   // ── 右 ──
   { id: "counter", label: "カウンター", x: 51.4, y: 43.3, w: 21.9, h: 12.1 }, // 絵の長いカウンター（天板から下。受付嬢の下から）
-  { id: "receptionist", label: "受付嬢", x: 58, y: 34.3, w: 7, h: 9, act: () => tapRoomReaction("receptionist") }, // 絵の受付嬢（P-046：頭と肩の範囲。見える絵より少し大きめ。下端はカウンターの天板＝43.3%。今の値＝x 58, y 29.5, w 7.5, h 13.8）
+  { id: "receptionist", label: "受付嬢", x: 58, y: 34.3, w: 7, h: 9, act: () => tapReceptionist() }, // 絵の受付嬢（P-046：頭と肩の範囲。見える絵より少し大きめ。下端はカウンターの天板＝43.3%。今の値＝x 58, y 29.5, w 7.5, h 13.8）
   { id: "grave", label: "墓標", x: 82, y: 40, w: 4.67, h: 20, show: () => state.adventurers.some((a) => a.status === "死亡"), act: () => showRoomNotice("墓碑は準備中です。") },
   { id: "elsie", label: "エルシーの場所", ...roomPartBox("elsie"), act: () => tapRoomReaction("elsie") }, // 寝床のパーツの絵の位置（P-018。ROOM_PARTS から）
   { id: "pen", label: "ペン", ...roomPartBox("pen"), act: () => setRoute("menu") }                              // ペンのパーツの絵の位置（P-018。ROOM_PARTS から）。★ P-038：押すとシステムメニュー（重ね窓）が開く（以前は報告メモの吹き出し）
@@ -3880,6 +3885,8 @@ const ROOM_FADE_DELAY_MS = 400;
 // 受付嬢の絵の位置（絵全体に対する％。試作の値＝作者が確定）。ホームを最初に開いたとき、ここが見える位置から始める（仮）
 // ★ P-046：受付嬢を小さく低くしたあとも、この値は旧い置き方（left 54.82・width 12.06）から計算したまま。新しい中心は 55.85 + 9.80 / 2 = 60.75 で 0.1 ポイントしか違わないので据え置いた（カードの「中心の横位置は今と同じ」）。
 const ROOM_RECEPTIONIST_CENTER = 54.82 + 12.06 / 2;
+// 知らせの吹き出し（P-050）の位置：受付嬢の真上。top＝吹き出しの下端（しっぽの先）の絵の上の％（絵の縦に対する。受付嬢の頭の上端は 34.3% のあたり）。大きさ・形は style.css の .room-notice-bubble（仮）
+const ROOM_NOTICE_BUBBLE_TOP = 33.6;
 
 // ── 次に押す物の目印（2026-12-03・P-032）────────────────────────────────────────────
 //   ★ 作者の方針：世界観を崩さない。押せる物はどれも**淡い縁取りだけ**（今の白い枠と名前の札。明滅しない）。
@@ -4601,7 +4608,7 @@ function roomObjectsHtml() {
   const my = ROOM_HIT_MARGIN_Y;
   return ROOM_OBJECTS.filter((o) => !o.show || o.show()).map(roomObjectBox).map((o) => o.act && (!o.enabled || o.enabled())
     ? `<button class="room-hit" type="button" data-room-object="${o.id}" style="left:${+(o.x - mx).toFixed(2)}%;top:${o.y - my}%;width:${+(o.w + mx * 2).toFixed(2)}%;height:${o.h + my * 2}%" onclick="tapRoomObject('${o.id}')"><span class="room-frame" style="inset:${+(my / (o.h + my * 2) * 100).toFixed(2)}% ${+(mx / (o.w + mx * 2) * 100).toFixed(2)}%">${o.label}</span></button>`
-    : `<span class="room-thing" data-room-object="${o.id}" style="left:${o.x}%;top:${o.y}%;width:${o.w}%;height:${o.h}%">${o.label}</span>`).join("") + roomMenuHtml();
+    : `<span class="room-thing" data-room-object="${o.id}" style="left:${o.x}%;top:${o.y}%;width:${o.w}%;height:${o.h}%">${o.label}</span>`).join("") + roomMenuHtml() + roomNoticeBubbleHtml();
 }
 
 function roomMenuHtml() {
@@ -4791,50 +4798,99 @@ function renderReports() {
 function renderHome() {
   // 重ね窓（P-033）が開いているあいだは、部屋だけを残す（窓の下に札やカードを二重に持たない）。閉じると下の全体が戻る
   if (route !== "home") { setHomeHtml(`<div id="roomSlot"></div>`); return; }
-  const unopened = state.reports.filter((report) => !report.opened);
   const expeditions = getExpeditions();
-  // 案B（体験版①）：閉じている間に帰還が確定していた場合、全画面リザルトへ飛ばさず
-  // ホーム最上部に「今回の帰還」カードを差し込む（開封の主導権をプレイヤーに残す）。
-  // ★ 同時遠征（2026-09-20・EX-138）：**帰った順に1枚ずつ並べる**。1件しか持たない形だと、
-  //   同時に2本帰ったときに片方が黙って消える。
-  const returnedReports = (Array.isArray(state.activeResultReportIds) ? state.activeResultReportIds : [])
-    .map((id) => state.reports.find((r) => r.id === id))
-    .filter(Boolean);
-  const returnedReport = returnedReports[0] ?? null;
-  const returnedQuest = returnedReport ? getQuest(returnedReport.questId) : null;
+  // ★ P-050：出来事の知らせ（帰還・お金の出来事・受付嬢の話・絆・生態目録の新着・綴じの促し・体験版の終わり）と受付嬢の欄は、部屋の下から消した。
+  //   知らせは受付嬢の頭の上の吹き出し（印）で気づかせ、受付嬢を押すと重ね窓（route "notices"）で開く。ここでは、吹き出しを出すかの判定に使う一覧を組むだけ。
+  //   ★ 同時遠征（2026-09-20・EX-138）の「帰った順に1枚ずつ」は、窓の中の帰還の項目が「N件」を出して、帰還の画面（result）へ進む形で引き継ぐ。
+  homeNoticesNow = homeNotices();
 
+  // ★ 部屋の下に残るのは、遠征中の進捗（expeditionProgressHtml）だけ。知らせの一覧に無く、P-050 のカードも消すと書いていないので、そのまま残した（仮。作者の判断待ち）
   setHomeHtml(`
     ${stickyNoteHtml()}
     <div id="roomSlot"></div>
-    ${gameOverCardHtml()}
-    ${moneyEventCardHtml()}
-    ${receptionTalkCardHtml()}
-    ${bondHomeCardHtml()}
-    ${ecologyBookCardHtml()}
-    ${trialEndCardHtml()}
-    ${returnedReports.length > 1 ? `
-    <div class="weather-bar">
-      <span class="weather-bar-icon">📨</span>
-      <span class="weather-bar-text">${returnedReports.length}件の帰還が届いています。順に確認できます。</span>
-    </div>` : ""}
-    ${returnedReport ? `
-    <section class="card">
-      <div class="card-body">
-        <div class="card-title">
-          <div>
-            <p class="eyebrow">Homecoming</p>
-            <h3>一行が戻っています</h3>
-          </div>
-          <span class="status-pill good">帰還</span>
-        </div>
-        <p class="muted">「${escapeHtml(returnedQuest?.title ?? "遠征")}」の報告が届いています。</p>
-        <div class="button-row" style="margin-top: 12px;">
-          <button class="primary-button" onclick="setRoute('result')">帰還を確認する</button>
-        </div>
-      </div>
-    </section>` : ""}
-    <div class="grid-2">
-      <section class="card">
+
+    ${expeditions.map(expeditionProgressHtml).join("")}
+  `);
+}
+
+// ── 出来事の知らせ（2026-12-09・P-050）────────────────────────────────────────────
+//   部屋の下に出ていた知らせを、受付嬢（アルメナ）にまとめた。★ 知らせがあるとき、受付嬢の頭の上に吹き出し（印）が出る。
+//   受付嬢（か吹き出し）を押すと、重ね窓（route "notices"）で「受付嬢の一言と2つのボタン」と「知らせの一覧」が開く。
+//   一覧の各項目を押すと、今までの行き先へ進む（帰還は帰還の画面へ。ほかは今までホームに出ていたカードを、同じ中身のまま窓の中に出す。読み終えて閉じる操作も今のまま）。
+//   ★ 出す条件・カードの中身・台本の文は変えていない（カードを作る関数 moneyEventCardHtml ほかをそのまま呼ぶ）。窓の見出し・項目の札は仮（下の表。ここだけ直せば変わる）。
+//   ★ 並び順（仮）：帰還＞お金の出来事＞受付嬢の話＞絆＞生態目録の新着＞綴じの促し＞体験版の終わり。
+//   ★ ギルドが畳まれた（運営不能）画面だけは知らせにまとめず、窓が自動で開いて出す（見落とさせない。render の gameOverWindowShown）。
+const HOME_NOTICE_TEXT = {
+  heading: "知らせ",                // 一覧の見出し（仮）
+  back: "一覧にもどる",              // カードを開いているときの戻るボタン（仮）
+  bubbleLabel: "知らせがあります（受付嬢）", // 吹き出しの読み上げの文（仮）
+  bubbleMark: "…",                  // 吹き出しの印（仮）
+  labels: { money: "お金の出来事", talk: "受付嬢の話", bond: "絆", ecology: "生態目録の新着", bind: "最初の綴じの促し", trialEnd: "体験版の終わり" } // 帰還の項目は今のカードの文（homeNotices）。仮
+};
+let noticeOpenId = null;      // 窓の中でカードを開いている知らせの id（null＝一覧）
+let homeNoticesNow = [];      // 直近に組んだ知らせの一覧（吹き出しを出すかの判定に使う）
+let gameOverWindowShown = false;
+function homeNotices() {
+  const list = [];
+  // 帰還：今までのホームの2つの出し方（2件以上の帯／1件のカード）の文を、そのまま項目の札にする。押すと帰還の画面へ
+  const returned = (Array.isArray(state.activeResultReportIds) ? state.activeResultReportIds : [])
+    .map((id) => state.reports.find((r) => r.id === id))
+    .filter(Boolean);
+  if (returned.length > 0) {
+    const quest = getQuest(returned[0].questId);
+    list.push({ id: "return", order: 0, label: returned.length > 1
+      ? `${returned.length}件の帰還が届いています。順に確認できます。`
+      : `「${quest?.title ?? "遠征"}」の報告が届いています。`, go: "result" });
+  }
+  // ★ カードを作る順は今までのホームと同じ（お金→受付嬢の話→絆→生態目録→体験版の終わり→綴じ）：描画の中で状態を立てる関数があり、順を変えると立つ順が変わるため。並びは order で付け直す
+  const cards = [
+    ["money", 1, moneyEventCardHtml],
+    ["talk", 2, receptionTalkCardHtml],
+    ["bond", 3, bondHomeCardHtml],
+    ["ecology", 4, ecologyBookCardHtml],
+    ["trialEnd", 6, trialEndCardHtml],
+    ["bind", 5, bindPromptHtml]
+  ];
+  for (const [id, order, fn] of cards) {
+    const card = fn();
+    if (card) list.push({ id, order, label: HOME_NOTICE_TEXT.labels[id], card });
+  }
+  return list.sort((x, y) => x.order - y.order);
+}
+// 受付嬢（と吹き出し）を押したとき：知らせ（か運営不能）があれば窓を開く。無ければ今までの反応（tapRoomReaction）のまま
+function tapReceptionist() {
+  if (DEV_MODE && roomState.devEdit) return; // 置き直している間は働かせない（P-019）
+  homeNoticesNow = homeNotices();
+  if (homeNoticesNow.length > 0 || state.gameOver) openHomeNotices();
+  else tapRoomReaction("receptionist");
+}
+// 窓を開く。★ setRoute を通さない：setRoute は「綴じた／戻った」の一行（bindNoticeText）を捨てるので、窓の中の綴じの項目に出せなくなる。窓を閉じる（setRoute("home")）ときに捨てる
+function openHomeNotices(id = null) {
+  noticeOpenId = id;
+  route = "notices";
+  editingAdventurerId = null;
+  roomMenu = null;
+  roomNotice = "";
+  render();
+  window.scrollTo(0, 0);
+  screenBodyEl.scrollTop = 0;
+  if (APP_FRAME) resetAppFrameScroll();
+}
+function openHomeNotice(id) {
+  if (route === "notices") { noticeOpenId = id; render(); screenBodyEl.scrollTop = 0; }
+  else openHomeNotices(id);
+}
+function closeHomeNoticeCard() {
+  noticeOpenId = null;
+  render();
+}
+// 受付嬢の欄（今までホームの下にあったものをそのまま窓の頭に移した）：一言3種（未開封の報告書がある／遠征中／それ以外）・「依頼を選ぶ」「名簿を見る」。
+//   運営不能のときは、受付嬢の言葉（作者の稿6行）を出し、「依頼を選ぶ」は出さない（今までと同じ）
+function receptionWindowHtml() {
+  const unopened = state.reports.filter((report) => !report.opened);
+  const expeditions = getExpeditions();
+  return `
+      <section class="card" data-reception-window="1">
         <div class="card-body reception">
           <div class="reception-portrait" aria-hidden="true"></div>
           <div>
@@ -4855,12 +4911,31 @@ function renderHome() {
             </div>
           </div>
         </div>
-      </section>
-    </div>
-    ${bindPromptHtml()}
-
-    ${expeditions.map(expeditionProgressHtml).join("")}
-  `);
+      </section>`;
+}
+function renderNotices() {
+  const list = homeNotices();
+  homeNoticesNow = list;
+  const open = noticeOpenId ? list.find((n) => n.id === noticeOpenId && n.card) : null;
+  if (!open) noticeOpenId = null; // 読み終えてカードが無くなったら一覧へ戻る
+  const body = open
+    ? `${open.card}
+      <div class="button-row home-notice-back"><button class="ghost-button" type="button" onclick="closeHomeNoticeCard()">${HOME_NOTICE_TEXT.back}</button></div>`
+    : list.length === 0 ? "" : `
+      <section class="card home-notices" data-home-notices="1">
+        <div class="card-body">
+          <h3>${HOME_NOTICE_TEXT.heading}</h3>
+          <ul class="home-notice-list">${list.map((n) => `
+            <li><button class="secondary-button notice-item" type="button" data-notice="${n.id}" onclick="${n.go ? `setRoute('${n.go}')` : `openHomeNotice('${n.id}')`}">${escapeHtml(n.label)}</button></li>`).join("")}
+          </ul>
+        </div>
+      </section>`;
+  screenHost().innerHTML = `${receptionWindowHtml()}${state.gameOver ? gameOverCardHtml() : ""}${body}`;
+}
+// 受付嬢の頭の上の吹き出し（印）。知らせ（か運営不能）があるあいだ出す。押すと受付嬢と同じ動き。大きさ・形は style.css の .room-notice-bubble（仮）
+function roomNoticeBubbleHtml() {
+  if (!(homeNoticesNow.length > 0 || state.gameOver)) return "";
+  return `<button class="room-notice-bubble" type="button" data-room-object="notice-bubble" aria-label="${HOME_NOTICE_TEXT.bubbleLabel}" style="left:${+ROOM_RECEPTIONIST_CENTER.toFixed(2)}%;top:${ROOM_NOTICE_BUBBLE_TOP}%" onclick="tapReceptionist()"><span aria-hidden="true">${HOME_NOTICE_TEXT.bubbleMark}</span></button>`;
 }
 
 // ギルドの財布（2026-09-23・EX-144）。★ 所持金と直近の出入りだけを出す。
@@ -6491,7 +6566,7 @@ function renderReportDetail(reportId) {
 //   紙と打たれた文字と朱の判子。★ 見た目だけ（遊びの仕組み・データ・報告書の文面は変えない）。
 //   ★ Unity で UI は全面に差し替える前提（2026-09-21）。作り込みすぎない＝移るのは方向で、この実装ではない。
 //   ★ 画面ごとに足していく（PAPER_LOOK_ROUTES）。報告書を読む画面（段階1）→ 拠点＝home（段階2）→ 依頼掲示板＝quests → 帰還報告＝result → 冒険者名簿＝adventurers → 生態目録＝ecology → 報告メモ＝observations（EX-157）。
-const PAPER_LOOK_ROUTES = ["report", "reports", "home", "quests", "result", "adventurers", "ecology", "observations", "ledger", "menu"];
+const PAPER_LOOK_ROUTES = ["report", "reports", "home", "quests", "result", "adventurers", "ecology", "observations", "ledger", "menu", "notices"];
 
 // 封蝋（EX-159。2026-10-19 に朱の判子から替えた）。丸く垂れた蝋に、亀甲（六角）の押し跡。
 //   ★ 色は朱（インクの3色は崩さない。戦闘の朱と封蝋の朱は同じ色）。陰影は同じ朱の明暗だけで付ける。

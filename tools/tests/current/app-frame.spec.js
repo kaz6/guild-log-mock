@@ -4,7 +4,7 @@
 //   「報告書は窓の中だけが動く」「切り替えないときは今の形（ページ全体が動く）」。見た目（色・文字・絵）は見ない（変えていない）。
 // ★ 開き方は ?dev=1 なし（作者が開く形）。道具の並び（?dev=1）は部屋の下に高く出るので、その組み合わせは見ない。
 const { test, expect } = require("@playwright/test");
-const { freshPage, interview, seedClearedQuests, departQuest, PLAIN_URL } = require("../helpers/app");
+const { freshPage, interview, seedClearedQuests, departQuest, PLAIN_URL, URL } = require("../helpers/app");
 
 test.use({ viewport: { width: 390, height: 844 } });
 
@@ -14,10 +14,22 @@ const pageScroll = (page) => page.evaluate(() => ({
   bodyOver: document.body.scrollHeight - innerHeight
 }));
 
+// 出ている遠征を n 個複製して、部屋の下の進捗のカードを増やす（保存に残す）
+const copyExpeditions = (page, n) => page.evaluate((n) => {
+  const base = state.expeditions[0];
+  for (let i = 0; i < n; i++) state.expeditions.push({ ...base, id: `${base.id}_copy${i}` });
+  saveState();
+}, n);
 // 面接を終えて、ホームを ?app=1 で開き直す（保存は残る）。
-async function homeInFrame(page) {
+// ★ P-050：知らせと受付嬢の欄が部屋の下から消えて、部屋の下に残るのは遠征中の進捗だけになった。帯が動く形（帯の中身が帯より高い）を見る試験は、
+//   progress に遠征を足して（出発して、同じ遠征を複製して）進捗のカードを並べる。
+async function homeInFrame(page, progress = 0) {
   const errors = await freshPage(page);
   await interview(page);
+  if (progress > 0) {
+    await departQuest(page, "買い出し", "等倍"); // 等倍なので、このテストのあいだ遠征は帰らない
+    await copyExpeditions(page, progress);
+  }
   await page.goto(`${PLAIN_URL}?app=1`);
   await page.waitForTimeout(500);
   return errors;
@@ -41,10 +53,10 @@ test("?app=1 で枠が付き、覚える。引数なしで開き直しても効�
   expect(errors).toEqual([]);
 });
 
-test("切り替えないとき（既定）は今の形：ホームはページ全体が動き、部屋の下のカードは帯に入らない", async ({ page }) => {
+test("切り替えないとき（既定）は今の形：ホームはページ全体が動き、部屋の下の物は帯に入らない", async ({ page }) => {
   const errors = await freshPage(page);
   await interview(page);
-  await page.goto(PLAIN_URL);
+  await page.goto(URL); // ★ P-050：部屋の下に高く出る物が無くなったので、道具の並び（?dev=1）の高さで「ページ全体が動く」を見る
   await page.waitForTimeout(500);
   expect(await frame(page)).toBe(false);
   expect((await pageScroll(page)).over, "ページ全体が動く（今の形）").toBeGreaterThan(100);
@@ -53,7 +65,7 @@ test("切り替えないとき（既定）は今の形：ホームはページ�
 });
 
 test("?app=1 のホーム：ページ全体は動かない。動くのは部屋の下の帯だけで、部屋と付箋は動かない", async ({ page }) => {
-  const errors = await homeInFrame(page);
+  const errors = await homeInFrame(page, 3);
   expect(await frame(page)).toBe(true);
   const s = await pageScroll(page);
   expect(s.over, "ページ全体の高さ＝画面の高さ").toBeLessThanOrEqual(0);
@@ -86,6 +98,7 @@ test("?app=1 のホーム：遠征中の1秒ごとの描き直し（本物のタ
   const errors = await freshPage(page);
   await interview(page);
   await departQuest(page, "買い出し", "等倍"); // ?dev=1 で出発する（加速の道具があるので）。等倍なので、このテストのあいだ遠征は帰らない
+  await copyExpeditions(page, 3); // P-050：部屋の下に残るのは進捗のカードだけなので、帯が動くだけの数を並べる
   await page.goto(`${PLAIN_URL}?app=1`);      // 作者が開く形（?dev なし）。遠征は保存に残っている＝毎秒 render() が走る
   await page.waitForTimeout(500);
   expect(await page.evaluate(() => hasExpeditions()), "遠征中").toBe(true);

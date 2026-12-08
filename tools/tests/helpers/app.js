@@ -171,4 +171,12 @@ async function waitForReturn(page, reportsBefore, timeoutMs = 30_000) {
   await page.waitForTimeout(600);
 }
 
-module.exports = { REPO, URL, PLAIN_URL, skipTitle, freshPage, interview, boardTitles, seedClearedQuests, departQuest, waitForReturn };
+// ★ 出来事の知らせ（P-050）は、部屋の下のカードではなく、受付嬢の窓（route "notices"）の中に出る。
+//   知らせのカードを見る・押す試験は、先にこれで窓の中でその知らせを開く（id は app.js の homeNotices：return／money／talk／bond／ecology／bind／trialEnd）。
+//   ★ 画面の押し方（吹き出し→一覧→項目）は home-notices.spec.js で確かめている。ここは近道（開く先は同じ）。
+async function openNotice(page, id) {
+  await page.evaluate((i) => openHomeNotice(i), id);
+  await page.waitForFunction(() => route === "notices" && !!document.querySelector("#screenBody .card"), undefined, { timeout: 15_000, polling: 50 });
+}
+
+module.exports = { openNotice, REPO, URL, PLAIN_URL, skipTitle, freshPage, interview, boardTitles, seedClearedQuests, departQuest, waitForReturn };
