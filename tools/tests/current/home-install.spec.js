@@ -11,6 +11,8 @@ const { test, expect } = require("@playwright/test");
 const { REPO, PLAIN_URL } = require("../helpers/app");
 
 const MOUNT = "/guild-log-mock/";
+// ★ 版を置き換える試験は、sw.js の今の SW_VERSION の行を読んで使う（版を上げても、置き換えが空振りして試験が落ちないように。2026-12-09・P-047）
+const SW_VERSION_LINE = fs.readFileSync(path.join(REPO, "sw.js"), "utf8").match(/^const SW_VERSION = "[^"]*"/m)[0];
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".webmanifest": "application/manifest+json", ".png": "image/png", ".webp": "image/webp", ".jpg": "image/jpeg", ".json": "application/json" };
 
 // GitHub Pages に似せた静的サーバ。★ assets/web は HTTP キャッシュさせない（ゼロ回なら Service Worker のキャッシュだけが理由と言える）。それ以外は max-age=600（本番と同じ）。
@@ -178,13 +180,13 @@ test.describe("Service Worker（P-043）", () => {
   test("版を変えると、古い版のキャッシュが消える（ほかの名前のキャッシュは消さない）", async ({ page }) => {
     const s = await startServer();
     try {
-      s.replace = [['const SW_VERSION = "2026-12-08-1"', 'const SW_VERSION = "test-a"']];
+      s.replace = [[SW_VERSION_LINE, 'const SW_VERSION = "test-a"']];
       await openOnServer(page, s);
       await waitCached(page);
       await page.evaluate(() => caches.open("other-app-cache").then((c) => c.put("/x", new Response("x"))));
       expect((await swInfo(page)).caches).toEqual(["guild-log-test-a", "other-app-cache"]);
 
-      s.replace = [['const SW_VERSION = "2026-12-08-1"', 'const SW_VERSION = "test-b"']];
+      s.replace = [[SW_VERSION_LINE, 'const SW_VERSION = "test-b"']];
       await page.evaluate(() => navigator.serviceWorker.getRegistration().then((r) => r.update()));
       // 古い版は消える。ほかの名前のものは残る（新しい版のキャッシュは、何かを覚えるまで作られない）
       await expect.poll(async () => (await swInfo(page)).caches, { timeout: 15000 }).toEqual(["other-app-cache"]);
@@ -197,12 +199,12 @@ test.describe("Service Worker（P-043）", () => {
     const s = await startServer();
     try {
       s.assetCacheControl = "max-age=600"; // 本番（GitHub Pages）と同じ。端末の HTTP キャッシュが古い絵を持ちうる
-      s.replace = [['const SW_VERSION = "2026-12-08-1"', 'const SW_VERSION = "test-a"']];
+      s.replace = [[SW_VERSION_LINE, 'const SW_VERSION = "test-a"']];
       await openOnServer(page, s);
       await waitCached(page);
       const FILE = "assets/web/portrait/uketsuke-interview-a.webp";
       s.override[FILE] = Buffer.from("NEW-IMAGE-BYTES"); // 絵を差し替えた
-      s.replace = [['const SW_VERSION = "2026-12-08-1"', 'const SW_VERSION = "test-b"']]; // 版を上げた
+      s.replace = [[SW_VERSION_LINE, 'const SW_VERSION = "test-b"']]; // 版を上げた
       await page.evaluate(() => navigator.serviceWorker.getRegistration().then((r) => r.update()));
       await expect.poll(async () => (await swInfo(page)).caches, { timeout: 15000 }).not.toContain("guild-log-test-a");
       await page.goto(s.base);

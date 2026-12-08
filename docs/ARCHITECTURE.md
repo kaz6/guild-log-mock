@@ -46,5 +46,5 @@
 - `tools/tests/` `current/`（全部緑であるべき試験）・`acceptance/`（受け入れ。未実装は `fixme`）・`fixtures/`（対比較の基準 `report-baseline.json` ほか）・`helpers/`
 - `trial/` テスター用の凍結コピー。**手で直さない**（作り直しは `node scripts/make-trial.js` を単独の PR で）
 - `docs/` 仕様の正本 `CURRENT_SPEC.md`・記録 `DECISION_LOG.md`／`SESSION_STATE.md`・素材の出典 `CREDITS.md`・経緯 `CLAUDE_NOTES.md`・`archive/`（棚卸しの全文）・`backup/`（Notion 正本の写し）
-- ホーム画面に置く（P-043）：`manifest.webmanifest`・`sw.js`（Service Worker。絵は端末から先に出す／index.html・js・css は通信が先／版の上げ方と外し方は先頭の注）・アイコン `assets/app-icons/`・app.js の `registerServiceWorker`（登録・`?sw=off`）と `renderInstallSlot`（タイトルのボタン）
+- ホーム画面に置く（P-043）：`manifest.webmanifest`・`sw.js`（Service Worker。絵は端末から先に出す／index.html・js・css は通信が先／版の上げ方と外し方は先頭の注。`assets/web/` の指紋 `ASSET_FINGERPRINT` を持ち、`tools/sw-fingerprint.js` が数える・試験が見張る）・アイコン `assets/app-icons/`・app.js の `registerServiceWorker`（登録・`?sw=off`）と `renderInstallSlot`（タイトルのボタン）
 - `assets/` 画像（`home/` 部屋の絵と層・パーツ、`icons/`、`portrait/`＝**元の大きい絵。画面は読まない**）／`assets/web/` **画面が読む表示用の版**（WebP・縮小。`python3 tools/make-web-assets.py` で元の絵から作り直す。app.js の参照は `WEB_ASSET_DIR`。起動後の先読みは `startArtPreload`）／`mockups/` 見た目の試作／`.claude/` フック・スキル・エージェント／`.github/workflows/` pr-review ほか

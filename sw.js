@@ -14,6 +14,9 @@
 //   cache-first なので、版を変えないと、端末は古い絵を出し続ける。版を変えると sw.js が変わった扱いになり、
 //   端末が新しい Service Worker に入れ替わって、古い版のキャッシュを activate で全部消す。
 //   index.html・js・css は network-first なので、版を上げなくても更新は届く。
+//   ★ 上げ忘れは試験が見張る（2026-12-09・P-047）：下の ASSET_FINGERPRINT は assets/web/ の全ファイルの指紋で、
+//     絵を変えると今の指紋と食い違って試験（sw-fingerprint.spec.js）が落ちる。直し方は ① SW_VERSION を上げる
+//     ② `node tools/sw-fingerprint.js --write` で指紋を書き直す。（この値は sw.js の動きには使わない。試験が読むだけ）
 //
 // ★★ 外し方（端末に残るので、「ファイルを消す」だけでは外れない）：
 //   ① 全員の端末から外す：下の KILL_SWITCH を true にして配信する。端末が次に sw.js を取りにきたとき、
@@ -21,6 +24,7 @@
 //      そのあと app.js の registerServiceWorker の呼び出しを消す（先に消すと、端末の SW は外れないまま残る）。
 //   ② 1台だけ外す：その端末で URL の末尾に ?sw=off を付けて開く（app.js の registerServiceWorker。キャッシュも消す）。
 const SW_VERSION = "2026-12-08-1";
+const ASSET_FINGERPRINT = "d7a4ec226f988ad9";
 const KILL_SWITCH = false;
 
 const CACHE_PREFIX = "guild-log-";

@@ -4023,11 +4023,12 @@ function startArtPreload() {
   prewarmNextScreen();
 }
 // ── Service Worker の登録（2026-12-08・P-043）。2回目からは assets/web の絵を端末から出す。中身・版の上げ方・外し方は sw.js の先頭。──
-//   ★ http(s) のときだけ（file:// と trial/ は対象外。trial/ は sw.js が素通しにする）。登録に失敗しても遊べる。
+//   ★ http(s) のときだけ（file:// は対象外）。★ trial/ のコピーも登録しない（2026-12-09・P-047。scripts/make-trial.js で作り直した copy には sw.js が無く、登録を試みて 404 になるため。
+//     ★ 本体の Service Worker は trial/ の下を素通しにするので、本体を開いたことのある端末でもコピーは今までどおり）。登録に失敗しても遊べる。
 //   ★ ?sw=off：この端末の Service Worker とキャッシュを消して、この回は登録しない（外し方②）。
 //   ★ 最初に開いたときは、Service Worker が効きはじめる前に読み込まれたものがあるので、絵の先読みの一覧・今のページ・js・css を渡して覚え直してもらう（2回目に端末から出すため）。
 function registerServiceWorker() {
-  if (!("serviceWorker" in navigator) || !/^https?:$/.test(location.protocol)) return;
+  if (IS_TRIAL_COPY || !("serviceWorker" in navigator) || !/^https?:$/.test(location.protocol)) return; // ★ trial/ は ?sw=off のときも何もしない（コピーは何も登録していない）
   let off = false;
   try { off = new URLSearchParams(location.search).get("sw") === "off"; } catch (_) { /* 既定どおり登録する */ }
   if (off) {
