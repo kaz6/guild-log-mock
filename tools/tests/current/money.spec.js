@@ -13,8 +13,10 @@ test.describe("所持金", () => {
     const got = await page.evaluate(() => ({ money: state.money, initial: window.masterMoneyRules.initialMoney }));
     expect(got.money).toBeGreaterThan(0);
     expect(got.money).toBe(got.initial);
-    // ホームに所持金が出ている
-    expect(await page.locator(".wallet-card [data-money]").getAttribute("data-money")).toBe(String(got.initial));
+    // 所持金は帳簿の窓に出ている（P-049：部屋の下の「ギルドの財布」の欄は無くなった。ホームには出さない）
+    expect(await page.locator("#app .wallet-card, #app [data-money]").count(), "ホームの下に財布の欄が残っている").toBe(0);
+    await page.evaluate(() => setRoute("ledger"));
+    expect(await page.locator("#screenBody .wallet-card [data-money]").getAttribute("data-money")).toBe(String(got.initial));
     expect(errors, errors.join(" | ")).toEqual([]);
   });
 

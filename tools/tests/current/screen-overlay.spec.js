@@ -11,7 +11,7 @@ test.describe("重ね窓（P-033）", () => {
     await interview(page);
     await expect(overlay(page)).toBeHidden();
     await expect(page.locator("#screenBody")).toBeEmpty();
-    await expect(page.locator("#reportShelf")).toHaveCount(1); // ホームの全体（下の報告書棚）は窓が閉じているときだけ
+    await expect(page.locator("#app .reception")).toHaveCount(1); // ホームの全体（下の受付嬢の欄）は窓が閉じているときだけ
 
     await page.locator('[data-room-object="board"]').click({ force: true });
     expect(await page.evaluate(() => route)).toBe("quests");
@@ -19,7 +19,7 @@ test.describe("重ね窓（P-033）", () => {
     await expect(page.locator("#screenBody .quest-card").first()).toBeVisible(); // 画面の中身は窓の中
     await expect(page.locator("#app .quest-card")).toHaveCount(0);                // ホーム側（#app）には描かない
     await expect(page.locator("#app .room-stage")).toHaveCount(1);                // 部屋は下に残る
-    await expect(page.locator("#reportShelf")).toHaveCount(0);                    // 札やカード類は二重に持たない
+    await expect(page.locator("#app .reception")).toHaveCount(0);                  // 札やカード類は二重に持たない
     await page.locator("#screenClose").click();
 
     await page.locator('[data-room-object="shelf"]').click({ force: true });
@@ -72,7 +72,7 @@ test.describe("重ね窓（P-033）", () => {
       await expect(overlay(page), `${i}: 閉じる`).toBeHidden();
       expect(await page.evaluate(() => route), `${i}: route`).toBe("home");
       await expect(page.locator("#screenBody"), `${i}: 中身を捨てる`).toBeEmpty();
-      await expect(page.locator("#reportShelf"), `${i}: ホームの全体が戻る`).toHaveCount(1);
+      await expect(page.locator("#app .reception"), `${i}: ホームの全体が戻る`).toHaveCount(1);
       expect(await page.evaluate(() => document.querySelector(".room-stage").dataset.mark), `${i}: 部屋を作り直さない`).toBe("same");
     }
     expect(errors).toEqual([]);
@@ -231,6 +231,58 @@ test.describe("重ね窓（P-033）", () => {
     expect(m.wT).toBeGreaterThan(0);
     expect(m.wB).toBeLessThan(m.vh);
     expect(Math.abs((m.wL + m.wR) / 2 - m.vw / 2)).toBeLessThan(2); // 画面の真ん中
+    expect(errors).toEqual([]);
+  });
+
+  // ── P-049：部屋の絵と同じ行き先の欄を、ホームの下から無くした ──
+  test("書類の山：届いた報告書の一覧が重ね窓で開く（直近3通・開封する／読み返す・まだ届いていません）。ホームの下に報告書棚は無い", async ({ page }) => {
+    const errors = await freshPage(page);
+    await interview(page);
+    // 何も届いていないとき（文は欄のときのまま）
+    await expect(page.locator("#reportShelf"), "ホームの下に報告書棚の欄が残っている").toHaveCount(0);
+    await page.locator('[data-room-object="pile"]').click({ force: true });
+    expect(await page.evaluate(() => route)).toBe("reports");
+    await expect(overlay(page)).toBeVisible();
+    await expect(page.locator("#screenBody #reportShelf")).toContainText("報告書棚");
+    await expect(page.locator("#screenBody .empty")).toHaveText("まだ報告書は届いていません。");
+    await expect(page.locator("#app #reportShelf"), "窓の中だけ。ホーム側（#app）には描かない").toHaveCount(0);
+    await page.locator("#screenClose").click();
+    expect(await page.evaluate(() => route)).toBe("home");
+    await expect(overlay(page)).toBeHidden();
+    await expect(page.locator("#screenBody")).toBeEmpty();
+
+    // 4通届いたら新しい順に3通だけ。未開封は「開封する」・開封済みは「読み返す」
+    await seedClearedQuests(page, ["quest_tavern_errand", "quest_guild_cleanup", "quest_herb", "quest_signpost"]);
+    await page.evaluate(() => { state.reports.forEach((r, i) => { r.opened = i === 1; }); saveState(); render(); });
+    await page.locator('[data-room-object="pile"]').click({ force: true });
+    await expect(page.locator("#screenBody .report-card")).toHaveCount(3);
+    expect(await page.locator("#screenBody .report-card button").allInnerTexts()).toEqual(["開封する", "読み返す", "開封する"]);
+    expect(await page.evaluate(() => [...document.querySelectorAll("#screenBody .report-card h3")].map((e) => e.innerText)))
+      .toEqual(await page.evaluate(() => state.reports.slice(0, 3).map((r) => r.title ?? getQuest(r.questId)?.title ?? "報告書")));
+    // 読了の封蝋（.stamped）も窓の中で出る（欄のときと同じ。CSS は #app に限っていない）
+    await page.evaluate(() => { state.reports[1].readStampAt = Date.now(); saveState(); render(); });
+    await expect(page.locator("#screenBody .report-card.stamped")).toHaveCount(1);
+    expect(await page.evaluate(() => getComputedStyle(document.querySelector("#screenBody .report-card.stamped"), "::after").content)).toBe('"読了"');
+    // 「開封する」を押すと、その報告書を読む画面が同じ窓で開く
+    await page.locator("#screenBody .report-card button").first().click();
+    expect(await page.evaluate(() => route)).toBe("report");
+    await expect(overlay(page)).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+
+  test("部屋の下：ギルドの財布の欄は無い（所持金と棚は帳簿の窓にある）。残るのは受付嬢の欄まで", async ({ page }) => {
+    const errors = await freshPage(page);
+    await interview(page);
+    await page.evaluate(() => { state.moneyLedger = [{ amount: -30, label: "酒樽の代金" }]; saveState(); render(); });
+    await expect(page.locator("#app .wallet-card")).toHaveCount(0);
+    await expect(page.locator("#app [data-money]")).toHaveCount(0);
+    await expect(page.locator("#app .wallet-stock")).toHaveCount(0);
+    await expect(page.locator("#app .reception")).toHaveCount(1); // 受付嬢の欄は P-050 で窓へ移すまで残す
+    await page.locator('[data-room-object="papers"]').click({ force: true });
+    await page.locator(".room-bubble-item", { hasText: "帳簿" }).click();
+    await expect(page.locator("#screenBody .wallet-card [data-money]")).toHaveCount(1);
+    await expect(page.locator("#screenBody .wallet-ledger")).toContainText("酒樽の代金");
+    await expect(page.locator("#screenBody .wallet-stock")).toHaveCount(1); // 棚の1行（在庫）も帳簿の窓へ
     expect(errors).toEqual([]);
   });
 });

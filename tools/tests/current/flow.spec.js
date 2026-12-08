@@ -30,7 +30,9 @@ test.describe.serial("CLAUDE.md の動作確認8項目", () => {
     await interview(page, "カズ");
     const txt = await page.evaluate(() => document.body.innerText);
     expect(txt).toContain("依頼を選ぶ");
-    expect(txt).toContain("報告書棚");
+    // P-049：報告書棚・ギルドの財布の欄は部屋の下から無くなった（書類の山・帳簿の窓へ移した）
+    expect(txt).not.toContain("報告書棚");
+    expect(txt).not.toContain("ギルドの財布");
     statsBefore = await page.evaluate(() =>
       JSON.parse(JSON.stringify(state.adventurers.map((a) => ({ id: a.id, name: a.name, stats: a.stats })))));
   });
