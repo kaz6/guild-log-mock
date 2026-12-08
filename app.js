@@ -973,7 +973,7 @@ const app = document.getElementById("app");
 //   ★ 各画面の描画は `screenHost()` に書く（窓が開いていれば #screenBody・開いていなければ #app）。画面の中身・route・setRoute の使い方は変えない。
 //   ★ 窓が開いているあいだ、下のホームは部屋だけを残す（renderHome の先頭）。ホームの下の札・カード類を二重に持たない。閉じるとホームの全体が戻る。
 //   閉じる：右上の × ／ 窓の外（暗い所）／ Esc。どれも setRoute("home")。
-const OVERLAY_ROUTES = ["quests", "adventurers", "observations", "ecology", "ledger", "report", "result", "menu"]; // menu＝システムメニュー（P-035。P-038 から入口は部屋のペン）
+const OVERLAY_ROUTES = ["quests", "adventurers", "observations", "ecology", "ledger", "reports", "report", "result", "menu"]; // menu＝システムメニュー（P-035。P-038 から入口は部屋のペン）／reports＝届いた報告書の一覧（P-049。入口は部屋の書類の山。ホームの報告書棚の欄の中身をそのまま移した）
 const screenOverlayEl = document.getElementById("screenOverlay");
 const screenBodyEl = document.getElementById("screenBody");
 function screenOverlayOpen() { return OVERLAY_ROUTES.includes(route); }
@@ -2828,6 +2828,7 @@ function render() {
   if (route === "observations") renderObservations();
   if (route === "ecology") renderEcologyRecord();
   if (route === "ledger") renderLedger();
+  if (route === "reports") renderReports();
   if (route === "report") renderReportDetail(state.activeReportId);
   if (route === "result") renderResult(nextResultReportId());
   if (route === "menu") renderSystemMenu();
@@ -3891,7 +3892,7 @@ const ROOM_RECEPTIONIST_CENTER = 54.82 + 12.06 / 2;
 const ROOM_NEXT_BY_STICKY = {
   afterInterview: "board",   // 次：依頼掲示板で、2つの依頼を出してみましょう
   departed: null,            // 出発しました。戻るまで、閉じていても大丈夫です（待つ段）
-  returned: "pile",          // 次：届いた報告書を読んでみましょう（書類の山＝報告書棚へ。文は「報告書」・物の名前は「書類の山」）
+  returned: "pile",          // 次：届いた報告書を読んでみましょう（書類の山＝報告書の一覧の窓へ。文は「報告書」・物の名前は「書類の山」）
   firstCreature: "book",     // 次：生態目録に、観察を書き込んでみましょう
   canName: "book",           // 次：十分に観察できたら、名前に封をしてみましょう
   afterSeal: null            // 最初の封のあと（付箋なし）
@@ -4764,16 +4765,33 @@ function dismissStickyNote(id) {
   render();
 }
 
-// 届いた報告書（ホームの報告書棚）へ。★ 今ある画面を開くだけ（新しい画面は作らない）
+// 届いた報告書の一覧（部屋の書類の山）を重ね窓で開く（P-049）。★ 新しい画面ではなく、ホームの下にあった報告書棚の欄の中身を、文も並びもそのまま窓に移した
 function openReportShelf() {
-  document.getElementById("reportShelf")?.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth", block: "start" });
+  setRoute("reports");
+}
+
+function renderReports() {
+  const latestReports = state.reports.slice(0, 3);
+  screenHost().innerHTML = `
+      <section class="card" id="reportShelf">
+        <div class="card-body">
+          <div class="card-title">
+            <div>
+              <p class="eyebrow">Reports</p>
+              <h3>報告書棚</h3>
+            </div>
+          </div>
+          <div class="content">
+            ${latestReports.length === 0 ? `<div class="empty">まだ報告書は届いていません。</div>` : latestReports.map(reportCardHtml).join("")}
+          </div>
+        </div>
+      </section>`;
 }
 
 function renderHome() {
   // 重ね窓（P-033）が開いているあいだは、部屋だけを残す（窓の下に札やカードを二重に持たない）。閉じると下の全体が戻る
   if (route !== "home") { setHomeHtml(`<div id="roomSlot"></div>`); return; }
   const unopened = state.reports.filter((report) => !report.opened);
-  const latestReports = state.reports.slice(0, 3);
   const expeditions = getExpeditions();
   // 案B（体験版①）：閉じている間に帰還が確定していた場合、全画面リザルトへ飛ばさず
   // ホーム最上部に「今回の帰還」カードを差し込む（開封の主導権をプレイヤーに残す）。
@@ -4838,30 +4856,15 @@ function renderHome() {
           </div>
         </div>
       </section>
-
-      <section class="card" id="reportShelf">
-        <div class="card-body">
-          <div class="card-title">
-            <div>
-              <p class="eyebrow">Reports</p>
-              <h3>報告書棚</h3>
-            </div>
-          </div>
-          <div class="content">
-            ${latestReports.length === 0 ? `<div class="empty">まだ報告書は届いていません。</div>` : latestReports.map(reportCardHtml).join("")}
-          </div>
-        </div>
-      </section>
     </div>
     ${bindPromptHtml()}
-    ${walletCardHtml()}
 
     ${expeditions.map(expeditionProgressHtml).join("")}
   `);
 }
 
 // ギルドの財布（2026-09-23・EX-144）。★ 所持金と直近の出入りだけを出す。
-//   ★ 置き場はホーム（保留タスク「酒樽の代金」の指定＝報告書またはホーム）。
+//   ★ 置き場は帳簿（P-049：部屋の下の欄をやめた。入口は部屋の書類の「帳簿」）。当初はホーム（保留タスク「酒樽の代金」の指定＝報告書またはホーム）。
 //     **報告書には入れない**——報告書は三人称の記録で、帳簿の数字を混ぜると記録の性格が変わる。
 //   通貨の名前は未定なので数値だけ（設計ページ）。
 function formatMoneyAmount(amount) {
@@ -6488,7 +6491,7 @@ function renderReportDetail(reportId) {
 //   紙と打たれた文字と朱の判子。★ 見た目だけ（遊びの仕組み・データ・報告書の文面は変えない）。
 //   ★ Unity で UI は全面に差し替える前提（2026-09-21）。作り込みすぎない＝移るのは方向で、この実装ではない。
 //   ★ 画面ごとに足していく（PAPER_LOOK_ROUTES）。報告書を読む画面（段階1）→ 拠点＝home（段階2）→ 依頼掲示板＝quests → 帰還報告＝result → 冒険者名簿＝adventurers → 生態目録＝ecology → 報告メモ＝observations（EX-157）。
-const PAPER_LOOK_ROUTES = ["report", "home", "quests", "result", "adventurers", "ecology", "observations", "ledger", "menu"];
+const PAPER_LOOK_ROUTES = ["report", "reports", "home", "quests", "result", "adventurers", "ecology", "observations", "ledger", "menu"];
 
 // 封蝋（EX-159。2026-10-19 に朱の判子から替えた）。丸く垂れた蝋に、亀甲（六角）の押し跡。
 //   ★ 色は朱（インクの3色は崩さない。戦闘の朱と封蝋の朱は同じ色）。陰影は同じ朱の明暗だけで付ける。

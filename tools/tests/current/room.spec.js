@@ -31,10 +31,10 @@ test.describe("ホームの窓（EX-161）", () => {
     expect(await page.evaluate(() => route)).toBe("ecology");
     await page.evaluate(() => { setRoute("home"); });
     await page.locator('[data-room-object="pile"]').click({ force: true });
-    expect(await page.evaluate(() => route)).toBe("home");
-    // 押すと報告書棚が見える位置まで動く（画面は home のまま）
-    await page.waitForTimeout(700);
-    expect(await page.evaluate(() => { const r = document.getElementById("reportShelf").getBoundingClientRect(); return r.top >= 0 && r.top < window.innerHeight; })).toBe(true);
+    // 書類の山を押すと、報告書の一覧が重ね窓で開く（P-049。ホームの下の欄は無くなった）
+    expect(await page.evaluate(() => route)).toBe("reports");
+    await expect(page.locator("#screenOverlay")).toBeVisible();
+    await expect(page.locator("#screenBody #reportShelf")).toBeVisible();
     // 2026-11-24 作者：本棚は名簿類を開くようになった（P-014）ので、用途の無い物から外す
     for (const id of ["badge", "counter", "backyard"]) {
       await expect(page.locator(`button[data-room-object="${id}"]`)).toHaveCount(0);
