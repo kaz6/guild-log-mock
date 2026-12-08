@@ -88,7 +88,7 @@ test("名前の上限：プレイヤー名12字・命名20字で止まり、「�
   await page.locator("#er_name_draft").pressSequentially("い".repeat(23));
   await expect(page.locator("#er_name_draft")).toHaveValue("い".repeat(20));
   await expect(page.locator("#er_name_hint")).toHaveText("ここまでです");
-  await page.evaluate(() => { closeEcologyRecordEditor(); setRoute("home"); });
+  await page.evaluate(() => { closeEcologyRecordEditor(); setRoute("home"); openHomeNotices(); }); // P-050：記録員名を呼ぶ受付嬢の一言は、受付嬢の窓の中
   await page.waitForTimeout(200);
   expect(await page.evaluate(() => document.body.innerText)).toContain("とてもながいなまえのきろくいんさんです"); // 長い記録員名でも描ける
   expect(errors).toEqual([]);

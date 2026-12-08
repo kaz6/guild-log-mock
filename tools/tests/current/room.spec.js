@@ -72,15 +72,12 @@ test.describe("ホームの窓（EX-161）", () => {
     expect(errors).toEqual([]);
   });
 
-  test("今のホームの文が窓の下に残っている", async ({ page }) => {
+  test("受付嬢の一言は、窓の下ではなく、受付嬢を押して開く窓の中にある（P-050で部屋の下から移した）", async ({ page }) => {
     await freshPage(page);
     await interview(page);
-    await expect(page.locator(".reception .speech")).toBeVisible();
-    const order = await page.evaluate(() => {
-      const w = document.querySelector(".room-window").getBoundingClientRect().bottom;
-      return document.querySelector(".reception .speech").getBoundingClientRect().top >= w;
-    });
-    expect(order).toBe(true);
+    await expect(page.locator("#app .reception")).toHaveCount(0);
+    await page.evaluate(() => openHomeNotices());
+    await expect(page.locator("#screenBody .reception .speech")).toBeVisible();
   });
 });
 

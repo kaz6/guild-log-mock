@@ -3,7 +3,7 @@
 //   ⚠️ **値そのものは判定しない**（すべて仮置き。制作の最後に作者が調整する）。
 //     値は data-money.js／依頼データから読み、「その値どおりに動いているか」だけを見る。
 const { test, expect } = require("@playwright/test");
-const { freshPage, interview, seedClearedQuests, departQuest, waitForReturn } = require("../helpers/app");
+const { freshPage, interview, seedClearedQuests, departQuest, waitForReturn, openNotice } = require("../helpers/app");
 const { settleExpedition, setMoney, spend, runShopping, runDispatch, setStock } = require("../helpers/money");
 
 test.describe("所持金", () => {
@@ -95,7 +95,8 @@ test.describe("借金", () => {
     const got = await page.evaluate(() => ({ debt: JSON.parse(JSON.stringify(state.debt)), events: state.moneyEvents }));
     expect(got.debt.timesBorrowed).toBe(1);
     expect(got.events[0].kind).toBe("borrow");
-    // ホームで受付嬢が言う
+    // 受付嬢が言う（P-050：ホームの下のカードから、受付嬢の窓の知らせになった。窓で開く）
+    await openNotice(page, "money");
     await expect(page.locator(".money-event-card")).toBeVisible();
     await page.getByRole("button", { name: "わかりました" }).click();
     await expect(page.locator(".money-event-card")).toHaveCount(0);
@@ -169,7 +170,7 @@ test.describe("借金", () => {
     expect(got.ev.count).toBe(2);
     expect(got.ev.text).toBe(got.want);
     expect(got.ev.text).not.toBe(got.first);
-    await page.evaluate(() => setRoute("home"));
+    await openNotice(page, "money"); // P-050：受付嬢の窓の知らせ
     await expect(page.locator(".money-event-card .speech")).toHaveText(got.want);
   });
 });
@@ -239,6 +240,7 @@ test.describe("遠征費で割り込む", () => {
     expect(got.exp).toBe(1);
     expect(got.borrowed).toBe(1);
     expect(got.money).toBeGreaterThan(0);
+    await openNotice(page, "money"); // P-050：受付嬢の窓の知らせ
     await expect(page.locator(".money-event-card")).toBeVisible();
     expect(errors, errors.join(" | ")).toEqual([]);
   });

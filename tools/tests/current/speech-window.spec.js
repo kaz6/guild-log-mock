@@ -89,7 +89,7 @@ test("台本の文が、どのページも会話の窓（390px・4行）から�
   await page.evaluate(() => {
     document.getElementById("ecologyRecordOverlay")?.remove();
     state.ecologyBook = { at: Date.now(), read: false };
-    saveState(); setRoute("home");
+    saveState(); setRoute("home"); openHomeNotice("ecology"); // P-050：カードは受付嬢の窓の中（窓の幅でも4行に収まるかを見る）
   });
   for (let i = 0; i < 5; i++) {
     await checkWindows(page, overflow, seen);
@@ -106,7 +106,7 @@ test("台本の文が、どのページも会話の窓（390px・4行）から�
       state.player.name = "あいうえおかきくけこさし"; state.player.motive = "money";
       state.receptionTalks = { sixOpen: { at: Date.now(), read: id !== "sixOpen" } };
       if (id === "firstSix") state.receptionTalks.firstSix = { at: Date.now(), read: false };
-      saveState(); setRoute("home");
+      saveState(); setRoute("home"); openHomeNotice("talk");
     }, id);
     for (let i = 0; i < 5; i++) {
       await checkWindows(page, overflow, seen);
@@ -124,7 +124,7 @@ test("台本の文が、どのページも会話の窓（390px・4行）から�
       state.receptionTalks = { sixOpen: { at: 1, read: true }, firstSix: { at: 1, read: true } };
       getAdventurer("adv_gadd").nickname = "あいうえお";
       state.bondChain = { started: true, bond_gadd: kind === "consult" ? {} : { consultAt: 1, consultRead: true, thanksAt: 1 } };
-      saveState(); setRoute("home");
+      saveState(); setRoute("home"); openHomeNotice("bond");
     }, kind);
     for (let i = 0; i < 6; i++) {
       await checkWindows(page, overflow, seen);
@@ -142,7 +142,7 @@ test("台本の文が、どのページも会話の窓（390px・4行）から�
       getAdventurer("adv_mina").nickname = "かきくけこ";
       state.bondChain = { started: true, bond_gadd: { consultAt: 1, consultRead: true, thanksAt: 1, thanksRead: true, thanksReadAt: 1 },
         bond_mina: kind === "consult" ? { consultAt: 2 } : { consultAt: 2, consultRead: true, thanksAt: 3 } };
-      saveState(); setRoute("home");
+      saveState(); setRoute("home"); openHomeNotice("bond");
     }, kind);
     for (let i = 0; i < 6; i++) {
       await checkWindows(page, overflow, seen);
@@ -168,7 +168,7 @@ test("台本の文が、どのページも会話の窓（390px・4行）から�
     const r = generateReport({ questId: "quest_caravan_escort", adventurerIds: ["adv_mina"], adventurerItemIds: {}, seed: 11, departTimeOfDay: "昼", departWeather: "晴れ", startTime: 0, durationMs: 1 });
     r.id = "report_escort_w"; r.opened = true; state.reports.unshift(r);
     state.ecologyRecord = { er_t: { id: "er_t", target: "森喰い兎", name: "ふくみみ", nameConfirmedAt: Date.now(), confirmed: [] } };
-    saveState(); setRoute("home");
+    saveState(); setRoute("home"); openHomeNotice("trialEnd");
   });
   for (let i = 0; i < 5; i++) {
     await checkWindows(page, overflow, seen);

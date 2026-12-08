@@ -41,6 +41,8 @@ for (const name of SAVES) {
     expect(await page.evaluate(() => state.player.interviewDone)).toBe(true);
 
     // 序盤の受付嬢の会話（EX-164）：もう過ぎた会話を言い出さない
+    // ★ P-050：会話のカードは受付嬢の窓の中の知らせになった。窓で「受付嬢の話」を開いてから、カードが無いことを見る（開かないと、出ていても見えず素通りする）
+    await page.evaluate(() => openHomeNotice("talk"));
     if (name !== "after-interview") await expect(page.locator('[data-reception-talk="sixOpen"]'), "6件が開いたあとのセーブで①を言い出した").toHaveCount(0);
     if (name === "after-name-seal") await expect(page.locator("[data-reception-talk]"), "名前の封のあとのセーブで会話を言い出した").toHaveCount(0);
 

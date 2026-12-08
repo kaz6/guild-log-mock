@@ -6,7 +6,7 @@ const { test, expect } = require("@playwright/test");
 const { freshPage, interview, seedClearedQuests } = require("../helpers/app");
 
 const talk = (page) => page.locator("[data-bond-talk]");
-const home = async (page) => { await page.evaluate(() => setRoute("home")); await page.waitForTimeout(150); };
+const home = async (page) => { await page.evaluate(() => { setRoute("home"); openHomeNotice("bond"); }); await page.waitForTimeout(150); }; // P-050：知らせは受付嬢の窓の中に出る。ホームへ戻って、窓で絆の知らせを開く
 // 6件のうち「未達でない」報告書を n 通積み、受付嬢の①②は読んだことにする
 const addSix = (page, n) => page.evaluate((n) => {
   const full = Object.keys(GROWTH_TIER_BY_RESULT).find((k) => GROWTH_TIER_BY_RESULT[k] === "full");

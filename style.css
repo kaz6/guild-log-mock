@@ -1619,6 +1619,23 @@ body[data-look="paper"] .memo-text { color: var(--paper-ink); }
   .room-hit.nudge .room-frame { animation: none; }
   .room-hit.next .room-frame { border-width: 3px; }
 }
+/* 知らせの吹き出し（2026-12-09・P-050。★ 形・大きさ・色・動きは全部仮・作者未確認）。受付嬢の真上。印（…）は紙の色の丸で、しっぽ（三角）が下の受付嬢を指す。
+   ★ 大きさは --notice-bubble-size の1か所（スマホ縦 390×844 で 48×48 CSS px 以上＝56px）。絵の上に固定の大きさで置く（絵が縮んでも小さくならない）。ゆっくり上下に動く。動きを減らす設定では動かさない。
+   押せる範囲は吹き出しそのもの（本棚・掲示板の枠より手前＝z-index が上）。 */
+.room-notice-bubble { --notice-bubble-size: 56px; --notice-bubble-tail: 9px; position: absolute; z-index: 4; display: flex; align-items: center; justify-content: center; box-sizing: border-box; width: var(--notice-bubble-size); height: var(--notice-bubble-size); margin: 0; padding: 0; transform: translate(-50%, calc(-100% - var(--notice-bubble-tail))); pointer-events: auto; cursor: pointer; font-size: 26px; font-weight: 700; line-height: 1; letter-spacing: 0; color: var(--paper-ink, #2b2620); background: var(--paper-sheet, #f3ecdc); border: 2px solid var(--paper-ink, #2b2620); border-radius: 50%; box-shadow: 0 2px 0 var(--paper-edge, #e4d8bf), 0 3px 8px rgba(0, 0, 0, .35); -webkit-tap-highlight-color: transparent; }
+.room-notice-bubble::after { content: ""; position: absolute; left: 50%; top: 100%; width: 0; height: 0; margin-left: -8px; border: 8px solid transparent; border-top: var(--notice-bubble-tail) solid var(--paper-ink, #2b2620); border-bottom: 0; }
+.room-notice-bubble::before { content: ""; position: absolute; left: 50%; top: 100%; width: 0; height: 0; margin: -3px 0 0 -6px; border: 6px solid transparent; border-top: 8px solid var(--paper-sheet, #f3ecdc); border-bottom: 0; z-index: 1; }
+.room-notice-bubble:active { background: var(--paper-edge, #e4d8bf); }
+.room-notice-bubble:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+@media (prefers-reduced-motion: no-preference) {
+  .room-notice-bubble { animation: room-notice-bob 2.6s ease-in-out infinite; }
+}
+@keyframes room-notice-bob { 0%, 100% { transform: translate(-50%, calc(-100% - var(--notice-bubble-tail))); } 50% { transform: translate(-50%, calc(-100% - var(--notice-bubble-tail) - 5px)); } }
+.room-edit .room-notice-bubble { pointer-events: none; }
+/* 知らせの一覧（受付嬢を押して開く窓の中。仮） */
+.home-notice-list { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 8px; }
+.home-notice-list .notice-item { width: 100%; min-height: 44px; text-align: left; }
+.home-notice-back { margin-top: 10px; }
 .room-notice { position: absolute; left: 8px; right: 8px; bottom: 8px; z-index: 4; margin: 0; padding: 6px 8px; text-align: center; font-size: 13px; background: var(--paper-sheet, #f3ecdc); border: 1px solid var(--paper-ink, #2b2620); }
 /* 吹き出しの目次（EX-161 段階2）。見た目は仮。絵の上に出して、物と一緒になぞって動く */
 .room-bubble { position: absolute; z-index: 2; display: flex; flex-direction: column; min-width: 130px; pointer-events: auto; background: var(--paper-sheet, #f3ecdc); border: 1px solid var(--paper-ink, #2b2620); box-shadow: 0 2px 0 var(--paper-edge, #e4d8bf); }

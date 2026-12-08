@@ -3,7 +3,7 @@
 // ★ 目録が開くのは、最初の生き物に出会ったときか、エルネの感謝のときの、早いほう。
 //   エルネの感謝で開いたときは、白紙の本を渡す一言を出さない（頁がもう1つある＝白紙ではない）。
 const { test, expect } = require("@playwright/test");
-const { freshPage, interview } = require("../helpers/app");
+const { freshPage, interview, openNotice } = require("../helpers/app");
 
 // 2026-12-03・P-034：上のボタンをやめた。「目録が開いているか」は、本の枠（ROOM_OBJECTS の book）が見ているのと同じ条件で見る
 const navShown = (page) => page.evaluate(() => isEcologyBookShown());
@@ -33,6 +33,7 @@ test("エルネの感謝が先：目録がそのとき開き、名前の無い�
   await readElneThanks(page);
   await page.waitForTimeout(150);
   expect(await navShown(page), "感謝のあと目録が開く").toBe(true);
+  await openNotice(page, "ecology"); // P-050：知らせは受付嬢の窓の中。窓を開いてから「出ていない」を見る（開かないと、出ていても見えず素通りする）
   await expect(page.locator("[data-ecology-book]")).toHaveCount(0);
   const pages = await grassPages(page);
   expect(pages).toHaveLength(1);
@@ -43,6 +44,7 @@ test("エルネの感謝が先：目録がそのとき開き、名前の無い�
   // あとで最初の生き物に出会っても、白紙の本の一言は出ない（もう頁がある）。頁は2つになる
   await meetCreature(page);
   await page.waitForTimeout(150);
+  await openNotice(page, "ecology");
   await expect(page.locator("[data-ecology-book]")).toHaveCount(0);
   expect(await page.evaluate(() => ecologyRecordEntries().length)).toBe(2);
   // 目録の画面に頁が出る

@@ -6,7 +6,7 @@ const { test, expect } = require("@playwright/test");
 const { URL, freshPage, interview, seedClearedQuests } = require("../helpers/app");
 
 const card = (page, id) => page.locator(`[data-reception-talk="${id}"]`);
-const home = async (page) => { await page.evaluate(() => setRoute("home")); await page.waitForTimeout(200); };
+const home = async (page, id = "talk") => { await page.evaluate((i) => { setRoute("home"); openHomeNotice(i); }, id); await page.waitForTimeout(200); }; // P-050：知らせは受付嬢の窓の中に出る。ホームへ戻って、窓で受付嬢の話の知らせを開く
 // 窓をめくって全文を集め、「わかりました」で閉じる
 async function readTalk(page, id) {
   const texts = [];

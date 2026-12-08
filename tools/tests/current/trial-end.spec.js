@@ -24,14 +24,14 @@ test.afterAll(() => fs.rmSync(tmp, { recursive: true, force: true }));
 const addEscort = (page, { opened, result = "護衛成功" }) => page.evaluate(({ opened, result }) => {
   const r = generateReport({ questId: "quest_caravan_escort", adventurerIds: ["adv_mina"], adventurerItemIds: {}, seed: 11, departTimeOfDay: "昼", departWeather: "晴れ", startTime: 0, durationMs: 1 });
   r.id = "report_escort_t"; r.opened = opened; r.result = result;
-  state.reports.unshift(r); saveState(); setRoute("home");
+  state.reports.unshift(r); saveState(); setRoute("home"); openHomeNotice("trialEnd"); // P-050：知らせは受付嬢の窓の中
 }, { opened, result });
 const addName = (page) => page.evaluate(() => {
   state.ecologyRecord = { er_t: { id: "er_t", target: "森喰い兎", name: "ふくみみ", nameConfirmedAt: Date.now(), confirmed: [] } };
-  saveState(); setRoute("home");
+  saveState(); setRoute("home"); openHomeNotice("trialEnd");
 });
 const card = (page) => page.locator("[data-trial-end]");
-const goHome = async (page) => { await page.evaluate(() => setRoute("home")); await page.waitForTimeout(200); };
+const goHome = async (page) => { await page.evaluate(() => { setRoute("home"); openHomeNotice("trialEnd"); }); await page.waitForTimeout(200); }; // P-050：知らせは受付嬢の窓の中に出る。ホームへ戻って、窓で体験版の終わりの知らせを開く
 
 test.describe("体験版の終わりの合図（EX-158【3】）", () => {
   test("コピー：護衛を開いてから名前の封→出る。確定稿の文面・読んだら消え、リロードしても戻らない", async ({ page }) => {
@@ -45,6 +45,7 @@ test.describe("体験版の終わりの合図（EX-158【3】）", () => {
     // ★ 文面は会話の窓に1ページずつ出る（「続き ▼」でめくる。命名の直後の一言は別のカード＝2026-10-23 夕）
     expect(await card(page).innerText()).toContain("さて、残念なことにいま歩める記録は、ここまでみたいです。");
     await page.reload(); await page.waitForTimeout(300);   // 読む前にリロードしても残る
+    await goHome(page);
     await expect(card(page)).toHaveCount(1);
     await card(page).locator(".window-next").click();
     expect(await card(page).innerText()).toContain("また扉の音がしたら、お知らせしますね！");
@@ -65,7 +66,7 @@ test.describe("体験版の終わりの合図（EX-158【3】）", () => {
     await expect(card(page)).toHaveCount(0);               // 名前だけでは出ない
     await addEscort(page, { opened: false });
     await expect(card(page)).toHaveCount(0);               // 護衛が未開封（帰還しただけ）では出ない
-    await page.evaluate(() => { state.reports.find((r) => r.id === "report_escort_t").opened = true; state.reports[0].result = "護衛失敗"; saveState(); setRoute("home"); });
+    await page.evaluate(() => { state.reports.find((r) => r.id === "report_escort_t").opened = true; state.reports[0].result = "護衛失敗"; saveState(); setRoute("home"); openHomeNotice("trialEnd"); });
     await expect(card(page)).toHaveCount(1);               // 開いた時点で出る。結末（失敗）は問わない
   });
 
