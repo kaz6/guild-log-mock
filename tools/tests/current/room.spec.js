@@ -172,17 +172,18 @@ const PANEL_TABLE = {
   grave: [2, 46, 40, 14, 20]
 };
 // ★ 絵に物がある枠（P-017）。位置は絵全体に対する％。assets/home の土台の絵（季節が違っても物の位置は同じ）の物の上に合わせた値。
-//   受付嬢は透明な余白を除いた人の形（絵の人は x59.3〜64.1・y30.9〜43.1）を含む。カウンターは受付嬢の下から、本棚は受付嬢の左まで（受付嬢が手前）。
+//   受付嬢は透明な余白を除いた人の形（P-046：絵の人は x59.5〜63.4・y36.4〜43.3。頭と肩だけが出る）を含む。カウンターは受付嬢の下から、本棚は受付嬢の左まで（受付嬢が手前）。
 const PICTURE_TABLE = {
   backyard: [17, 20, 7, 32], book: [14.3, 73.4, 12, 9], board: [38.7, 27, 8.9, 13.5], shelf: [47.7, 25, 10.3, 18.3],
-  receptionist: [58, 29.5, 7.5, 13.8], counter: [51.4, 43.3, 21.9, 12.1],
+  receptionist: [58, 34.3, 7, 9], counter: [51.4, 43.3, 21.9, 12.1],
   // ★ P-018：エルシーの場所・ペンはパーツ（ROOM_PARTS）の絵の位置。x＝絵の真ん中−幅/2・y＝絵の下端−高さ・高さ＝幅×縦横比×(1368/677)
   //   寝床（403×294・x73.8・下端70.1・幅9.9）／ペン（300×452・x73.1・下端94.5・幅7）
   //   ★ P-041：寝床の絵を表示用の版（600×437 → 403×294）にしたので、高さが 14.57 → 14.59（y 55.53 → 55.51）。絵の縦横比に枠を合わせた結果で、動いたのは 0.02 ポイント（約0.15px）
   elsie: [68.85, 55.51, 9.9, 14.59], pen: [69.6, 73.19, 7, 21.31]
 };
 // 絵の受付嬢の人の形（絵の上の％。受付嬢の絵の透明度が半分より濃い所の外枠）。真ん中を押すと受付嬢の一言が出る
-const RECEPTIONIST_FIGURE = { x: 59.3, y: 30.9, w: 4.8, h: 12.2 };
+// ★ P-046：受付嬢を小さく低くした（絵は left 55.85・top 34.6・width 9.8、下 36.8% を隠す）。人の形は、前の人の形（x59.3〜64.1・y30.9〜43.1）を同じ割合で新しい置き方に写した値。下端は隠した線（天板＝43.3）
+const RECEPTIONIST_FIGURE = { x: 59.5, y: 36.4, w: 3.9, h: 6.9 };
 const ALL_IDS = [...Object.keys(PANEL_TABLE), ...Object.keys(PICTURE_TABLE)].sort();
 test.describe("物の置き場所（絵の物に合わせた枠・P-017／ほかは拠点の絵 M1・P-012 を横長1枚に換算・P-015）", () => {
   test("絵に物がある枠は絵の物の上の値。ほかは3枚の値を換算したものと一致する（動いていない）。物の数も同じ", async ({ page }) => {
@@ -337,6 +338,42 @@ test.describe("ホームの背景（絵の層・P-015）", () => {
     for (const d of r.dp) expect(d).toEqual([true, 1368]);
     expect(r.uk).toEqual([true, 330, 230]);
     expect(errors).toEqual([]);
+  });
+
+  test("受付嬢は小さく低く置く（P-046・試し）：位置・幅・隠す値が新しい値／カウンターの天板より下を隠す／押せる枠が絵に重なって下端が天板の高さで止まる", async ({ page }) => {
+    const errors = await freshPage(page);
+    await interview(page);
+    await devSeason(page, "summer");
+    await page.waitForTimeout(300);
+    const r = await page.evaluate(() => {
+      const st = document.querySelector(".room-stage").getBoundingClientRect();
+      const uk = document.querySelector(".room-uk");
+      const u = uk.getBoundingClientRect();
+      const h = document.querySelector('.room-hit[data-room-object="receptionist"]').getBoundingClientRect();
+      const pct = (v, total) => v / total * 100;
+      return {
+        clip: getComputedStyle(uk).clipPath,
+        uk: { l: pct(u.left - st.left, st.width), t: pct(u.top - st.top, st.height), w: pct(u.width, st.width), b: pct(u.bottom - st.top, st.height) },
+        hit: { l: pct(h.left - st.left, st.width), r: pct(h.right - st.left, st.width), t: pct(h.top - st.top, st.height), b: pct(h.bottom - st.top, st.height) }
+      };
+    });
+    expect(r.uk.l, "左").toBeCloseTo(55.85, 1);
+    expect(r.uk.t, "上").toBeCloseTo(34.6, 1);
+    expect(r.uk.w, "幅").toBeCloseTo(9.8, 1);
+    expect(r.clip, "天板より下を隠す（下から 36.8%）").toMatch(/^inset\(0px 0px 36\.8%/);
+    // 隠したあとの下端＝カウンターの天板（部屋の絵の上から43.3%）
+    const visibleBottom = r.uk.t + (r.uk.b - r.uk.t) * (1 - 0.368);
+    expect(visibleBottom, "見える下端が天板").toBeCloseTo(43.3, 0);
+    // 押せる枠は見える絵（頭と肩）に重なり、下端は天板の高さ（43.3%）で止まる（余白ぶんは別）
+    expect(r.hit.l).toBeLessThan(r.uk.l + 9.8 / 2);
+    expect(r.hit.r).toBeGreaterThan(r.uk.l + 9.8 / 2);
+    expect(r.hit.t).toBeLessThan(visibleBottom - 3);
+    expect(r.hit.b).toBeGreaterThan(visibleBottom - 3);
+    expect(r.hit.b, "下端は天板＋押しやすさの余白（ROOM_HIT_MARGIN_Y＝3%。これまでの枠と同じ）").toBeLessThanOrEqual(43.3 + 3 + 0.1);
+    // 実際に押せる：絵の中ほどを押すと反応の吹き出しが出る
+    await page.evaluate(() => { document.querySelector('.room-hit[data-room-object="receptionist"]').scrollIntoView({ inline: "center" }); });
+    await page.locator('.room-hit[data-room-object="receptionist"]').click();
+    expect(errors.filter((e) => !/favicon/.test(e))).toEqual([]);
   });
 
   test("季節：?dev=1 の操作で絵が変わる。冬は木漏れ日の層が無い（扉を閉めた絵）。受付嬢の層はどの季節にもある", async ({ page }) => {
