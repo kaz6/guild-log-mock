@@ -17,6 +17,7 @@
 - ★ app.js の表の iw／ih（縦横比に使う値）は、この出力の寸法に合わせる（tools/tests/current/web-assets.spec.js が合っているか見る）。
 - 絵の見た目（色・切り抜き・位置）は変えない。縮める・WebP にするだけ。
 - ★ 作り直して assets/web/ の絵が変わったら、sw.js の SW_VERSION を上げる（端末は絵を先にキャッシュから出す＝上げないと古い絵が残る。2026-12-08・P-043）。
+  上げ忘れは試験が見張る（2026-12-09・P-047）：作り直したあと、SW_VERSION を上げ、`node tools/sw-fingerprint.js --write` で sw.js の指紋（ASSET_FINGERPRINT）を書き直す。
 
 ■ ホーム画面に置くアイコン（2026-12-08・P-043）も、ここで作る（assets/app-icons/ の PNG。★ assets/web/ には置かない＝あそこは「画面が読む WebP」だけ）。
 - 元は assets/portrait/uketsuke-smile.png（元の大きい絵。assets/web の縮めた版ではない）。中心 (400, 335)・一辺 660px の正方形（x 70〜730・y 5〜665）で切り出し、
