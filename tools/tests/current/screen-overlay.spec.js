@@ -259,6 +259,10 @@ test.describe("重ね窓（P-033）", () => {
     expect(await page.locator("#screenBody .report-card button").allInnerTexts()).toEqual(["開封する", "読み返す", "開封する"]);
     expect(await page.evaluate(() => [...document.querySelectorAll("#screenBody .report-card h3")].map((e) => e.innerText)))
       .toEqual(await page.evaluate(() => state.reports.slice(0, 3).map((r) => r.title ?? getQuest(r.questId)?.title ?? "報告書")));
+    // 読了の封蝋（.stamped）も窓の中で出る（欄のときと同じ。CSS は #app に限っていない）
+    await page.evaluate(() => { state.reports[1].readStampAt = Date.now(); saveState(); render(); });
+    await expect(page.locator("#screenBody .report-card.stamped")).toHaveCount(1);
+    expect(await page.evaluate(() => getComputedStyle(document.querySelector("#screenBody .report-card.stamped"), "::after").content)).toBe('"読了"');
     // 「開封する」を押すと、その報告書を読む画面が同じ窓で開く
     await page.locator("#screenBody .report-card button").first().click();
     expect(await page.evaluate(() => route)).toBe("report");
