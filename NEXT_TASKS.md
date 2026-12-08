@@ -1571,3 +1571,6 @@ Obsidian移行・Codexレビュー体制の検証が落ち着いたら着手す�
 > 次にやった方がよさそうなこと：実機（Android Chrome・iPhone Safari）で ?app=1 の引っぱり更新・端のはね返り・ノッチの余白を確かめる。iPhone はホーム画面のアイコンから開いた側の保存が Safari と別（?app=1 を引き継がない見込み）。
 > 保留：枠の高さ・帯の位置・横向きの扱いは仮（作者が見て決める）。ホームの帯は部屋の下に隠れるカードの影が帯の縁で切れる。
 > 完了（2026-12-08・P-046）：✅部屋の受付嬢を小さく低く（`.room-uk` の値と `clip-path`＋押せる枠。試し）。戻すときは PR を revert（style.css の `.room-uk`・app.js の押せる枠 `ROOM_OBJECTS` の receptionist・room.spec.js の表の3か所を一緒に戻す。CSS だけ戻すと押せる枠と試験の表がずれて試験が落ちる）。保留：子どもに見えるか・カウンターとの重なりは作者が見て決める（背景の本棚の暗い所が見える）。
+> 完了（2026-12-08・P-048）：✅揺れる試験を直した。固定の時間待ちを状態待ちに置き換え（`tools/tests/helpers/app.js` の `freshPage`／`interview`。待ちの共通部品 `appReady`・`waitViewChanged` を足した）、`portrait-fade`・`interview-portrait` の読みの競合を直した、受付嬢の枠の下端（y 43.3）の試験を1本足した。
+> 次にやった方がよさそうなこと：`seedClearedQuests`・`departQuest`・`waitForReturn` と各 spec の固定待ち（約200本）は、揺れが出た所から順に状態待ちへ（時間そのものを確かめる待ちは残す）。
+> 保留：クラウドの2コアで全件が毎回落ちる件はこの環境（負荷3本・CPU 減速6倍）では再現せず。負荷つきで全件3回緑までは確かめた（報告の【報告 P-048】）。

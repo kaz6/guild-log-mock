@@ -265,6 +265,32 @@ test.describe("物の置き場所（絵の物に合わせた枠・P-017／ほか
     expect(errors).toEqual([]);
   });
 
+  test("受付嬢の枠とカウンターの枠が接する線（y 43.3）：線の少し上・ちょうど線・少し下のどれを押しても受付嬢（カウンターは押せる枠を持たない）（P-048）", async ({ page }) => {
+    const errors = await freshPage(page);
+    await interview(page);
+    // 2つの枠は、受付嬢の下端とカウンターの上端がちょうど同じ線（43.3）で接している
+    const edge = await page.evaluate(() => {
+      const r = ROOM_OBJECTS.find((o) => o.id === "receptionist");
+      const c = ROOM_OBJECTS.find((o) => o.id === "counter");
+      return { receptionistBottom: +(r.y + r.h).toFixed(2), counterTop: c.y, counterAct: typeof c.act };
+    });
+    expect(edge).toEqual({ receptionistBottom: 43.3, counterTop: 43.3, counterAct: "undefined" });
+    // 人の形の真ん中の縦線で、接する線の少し上・ちょうど線・少し下。どれも一番手前は受付嬢（カウンターは押せる物ではないので、押下を取らない）
+    const x = RECEPTIONIST_FIGURE.x + RECEPTIONIST_FIGURE.w / 2;
+    for (const y of [43.25, 43.3, 43.35]) {
+      const q = await pointOf(page, x, y);
+      expect(q.inView, `y ${y} が画面に入る`).toBe(true);
+      const hit = await page.evaluate(([px, py]) => document.elementFromPoint(px, py)?.closest("[data-room-object]")?.dataset.roomObject ?? null, [q.x, q.y]);
+      expect(hit, `y ${y}`).toBe("receptionist");
+    }
+    // ちょうど線の上を押すと、受付嬢の一言が出る（画面は移らない）
+    const q = await pointOf(page, x, 43.3);
+    await page.mouse.click(q.x, q.y);
+    await expect(page.locator(".room-notice")).toHaveText("はい、なんでしょう。");
+    expect(await page.evaluate(() => route)).toBe("home");
+    expect(errors).toEqual([]);
+  });
+
   test("掲示板・本の真ん中を押すと、それぞれの画面が開く。触れる物は、枠の真ん中でその物の枠が手前にある（重なりで取られない）（P-017）", async ({ page }) => {
     const errors = await freshPage(page);
     await interview(page);

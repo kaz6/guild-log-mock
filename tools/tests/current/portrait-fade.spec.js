@@ -222,8 +222,9 @@ test.describe("立ち絵の出し方（P-037）", () => {
     // フェードが終わって inline が外れたあとも、その顔が見えている（ほかは透明）
     const op = (f) => frame(page).locator(`.interview-face[data-f='${f}']`).evaluate((e) => getComputedStyle(e).opacity);
     await expect.poll(() => op("smile"), { timeout: 5000 }).toBe("1");
-    expect(await frame(page).locator(".interview-face[data-f='smile']").evaluate((e) => e.getAttribute("style") || "")).toBe("");
-    for (const f of ["a", "b", "c"]) expect(await op(f), f).toBe("0");
+    // ★ P-048：inline を外すのは動きが終わった60ms あとの時計（portraitFadeRun）。動きが終わった瞬間（opacity が 1 になった瞬間）には、まだ付いている。外れるまで待つ
+    await expect.poll(() => frame(page).locator(".interview-face[data-f='smile']").evaluate((e) => e.getAttribute("style") || ""), { timeout: 5000 }).toBe("");
+    for (const f of ["a", "b", "c"]) await expect.poll(() => op(f), { message: f, timeout: 5000 }).toBe("0");
   });
 
   test("「最初に出るとき」の顔を表で変えると、ゲームの最初のページにその顔が出る。次のページからは口パクの a／b", async ({ page }) => {

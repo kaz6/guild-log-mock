@@ -42,6 +42,8 @@ test.describe("面接の受付嬢の立ち絵（P-023）", () => {
   test("面接の画面に立ち絵の3枚が出る（読み込めている）。いまは口とじ（b）の1枚だけが見える", async ({ page }) => {
     const errors = await freshPage(page);
     await expect(page.locator(".interview-portrait .interview-face")).toHaveCount(3);
+    // ★ P-048：最初に出るときのフェード（200+250ms）が終わって、inline が外れるまで待つ（以前は freshPage の固定 400ms がこれを兼ねていた）
+    await expect.poll(() => page.locator(".interview-portrait .interview-face").evaluateAll((els) => els.map((e) => e.getAttribute("style") || "")), { timeout: 5000 }).toEqual(["", "", ""]);
     const sizes = await page.locator(".interview-portrait .interview-face").evaluateAll((els) =>
       els.map((e) => ({ f: e.dataset.f, w: e.naturalWidth, h: e.naturalHeight, op: getComputedStyle(e).opacity })));
     expect(sizes.map((s) => s.f)).toEqual(FACES);

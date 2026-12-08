@@ -19,8 +19,29 @@ async function freshPage(page) {
   await page.goto(URL);
   await page.evaluate(() => { try { localStorage.clear(); } catch (e) { /* 私用モード等 */ } });
   await page.reload();
-  await page.waitForTimeout(400);
+  await appReady(page);
   return errors;
+}
+
+// ★ 固定の時間待ちを「状態を待つ」に置き換えるための共通の待ち（2026-12-08・P-048）。
+//   遅い CPU（クラウドの2コア）では、固定の 80〜450ms が足りずに、押す物がまだ無い・画面がまだ移っていない
+//   形で次の操作に進み、試験が毎回違う所で落ちた。待つ相手は時間ではなく、アプリが持つ状態にする。
+//   ⚠️ 時間そのものを確かめる試験（フェードの ms・約8秒の明滅・加速の速さ）の待ちは、ここで置き換えない（待ちが期待の一部）。
+
+// ページが組み上がった（読み込みが済み、最初の描画が出ている）まで待つ。
+async function appReady(page) {
+  await page.waitForFunction(
+    () => document.readyState === "complete" && typeof render === "function" && (document.getElementById("app")?.children.length ?? 0) > 0,
+    undefined, { timeout: 30_000, polling: 50 });
+  // 次の2コマ（描画の1巡）。ここまで来れば、起動直後の描き直しは済んでいる
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+}
+
+// 面接・窓・画面の「どこまで進んだか」の印。押したあと、これが変わるまで待つ（描き直しが済んだ印）。
+const VIEW_KEY = () => `${route}|${interviewStep}|${JSON.stringify(speechWindowPage)}`;
+async function viewKey(page) { return page.evaluate(VIEW_KEY); }
+async function waitViewChanged(page, before, timeout = 15_000) {
+  await page.waitForFunction(`(${VIEW_KEY.toString()})() !== ${JSON.stringify(before)}`, undefined, { timeout, polling: 50 });
 }
 
 // ★ タイトル画面（2026-12-07・P-042）は試験では飛ばす。init script はこの page の以後の移動・リロードのすべてで効く
@@ -36,15 +57,17 @@ async function skipTitle(page) {
 async function interview(page, name = "カズ") {
   const turnUntil = async (locator) => {
     for (let i = 0; i < 10 && !(await locator.isVisible()); i++) {
+      const before = await viewKey(page);
       await page.locator(".window-next").first().click();
-      await page.waitForTimeout(80);
+      await waitViewChanged(page, before); // 固定の 80ms ではなく、ページが進んだ印を待つ（P-048）
     }
   };
   const click = async (text) => {
     const target = page.getByRole("button", { name: text, exact: true }).first();
     await turnUntil(target);
+    const before = await viewKey(page);
     await target.click();
-    await page.waitForTimeout(150);
+    await waitViewChanged(page, before); // 固定の 150ms ではなく、画面が移った印を待つ（P-048）
   };
   await click("面接を始める");
   const nameInput = page.locator("#interviewNameInput");
@@ -57,7 +80,8 @@ async function interview(page, name = "カズ") {
   await click("あとで");
   await click("次へ");
   await click("はい");
-  await page.waitForTimeout(450);
+  // 固定の 450ms ではなく、ホームの部屋が組み上がるまで待つ（P-048）
+  await page.waitForFunction(() => route === "home" && interviewStep === 0 && !!document.querySelector(".room-stage"), undefined, { timeout: 15_000, polling: 50 });
 }
 
 // 掲示板に並んでいる依頼の題名。
