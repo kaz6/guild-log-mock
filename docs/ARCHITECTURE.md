@@ -15,7 +15,7 @@
 | 成長・過去・掛け合い | `GROWTH_*` `applyGrowthGain` `appendGrowthLogToReport` `appendPastSignalToReport` `generatePartyBanterLog` `generatePresenceLog` | 帰還の処理（報告書のあとに足す行）。`data-past.js` |
 | 編成の判定・負傷 | `isSoloParty` `isCompanionParty` `isMultiHumanParty` `partySubject` `applyInjuriesFromReport` `settleMissingDeaths` | 人数に応じた主語。負傷・行方不明 |
 | 遠征の進行 | `startExpedition` `completeExpeditionIfDue` `checkExpeditionCompletion` | 出発→帰還。帰還時に `generateReport` が呼ばれる |
-| 画面（描画） | `render` `renderInterview` `renderHome` `renderQuests` `renderAdventurers` `renderResult` `renderReportDetail` `renderEcologyRecord` `renderLedger` | `render()` が `route` で振り分ける。HTML は文字列で組む（`*Html` 関数）。★ ホーム以外の画面は重ね窓（`#screenBody`）に描く＝各 `render*` は `screenHost().innerHTML` に書く（P-033） |
+| 画面（描画） | `render` `renderInterview` `renderHome` `renderQuests` `renderAdventurers` `renderResult` `renderReportDetail` `renderEcologyRecord` `renderLedger` `renderReports` | `render()` が `route` で振り分ける。HTML は文字列で組む（`*Html` 関数）。★ ホーム以外の画面は重ね窓（`#screenBody`）に描く＝各 `render*` は `screenHost().innerHTML` に書く（P-033） |
 | ホームの部屋 | `ROOM_OBJECTS` `ROOM_PARTS` `ROOM_MENUS` `buildRoomView` `syncRoomView` `roomObjectsHtml` `roomObjectBox` `roomPartNow` `roomShadow` `ROOM_ELSIE_POSES` `ROOM_ELSIE` `roomElsieAt` `roomElsiePlay` | 押せる枠（絵の上の％）・パーツ・季節と時刻の層・影・ホームのエルシー（寝姿と3つの場面。数は2つの表）。絵は `assets/home/` |
 | 掲示板・名簿・生態目録 | `buildBoardQuests` `questBoardVisibility` `isQuestUnlocked` `suppliesPanelHtml` `adventurerListCardHtml` `ecologyRecord*` | 依頼の出し方・解放条件・支給品の選択・名簿・記入型の生態目録 |
 | 乱数・文の選び方・緊張度 | `makeRng` `pickOne` `pickTensionOne` `pickTensionLines` `computeTensionValue` `tensionToLevel` | ログの文を選ぶ共通部品。★ 新しい選び方を勝手に増やさない |
