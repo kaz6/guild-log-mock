@@ -1,5 +1,7 @@
 // 途中のセーブの互換（2026-10-23）。
 //
+// ★ 固定の時間待ち（waitForTimeout）は使わない（P-056）。待つ相手は時間ではなく、画面・state の状態（expect.poll／appReady）。
+//   遅い CPU（クラウドの2コア）で、固定の 200〜500ms が足りずに、全件の中で1回だけ落ちたことがある（P-054。単独では通る）。
 // ★ テスターは配布中の /trial/（本体 166b95d の凍結コピー）で途中まで遊んでいる。セーブは端末の
 //   `expeditionGuildLogMockV011_trial` に残る。trial/ を作り直すと、そのセーブを新しい版が読む。
 // ★ ここでは「166b95d の /trial/ で作ったセーブ」3種（fixtures/saves/）を、いまの本体から作った /trial/ のコピーで開き、
@@ -10,7 +12,7 @@ const { execFileSync } = require("child_process");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
-const { REPO, skipTitle } = require("../helpers/app");
+const { REPO, skipTitle, appReady } = require("../helpers/app");
 
 const KEY = "expeditionGuildLogMockV011_trial";
 const SAVES = ["after-interview", "after-six", "after-name-seal"];
@@ -33,7 +35,7 @@ for (const name of SAVES) {
     await page.goto(trialUrl);
     await page.evaluate(({ k, v }) => { localStorage.clear(); localStorage.setItem(k, JSON.stringify(JSON.parse(v))); }, { k: KEY, v: save });
     await page.reload();
-    await page.waitForTimeout(500);
+    await appReady(page); // 固定の 500ms ではなく、ページが組み上がった印を待つ（P-056）
 
     // 面接をやり直させない
     const home = await page.evaluate(() => document.body.innerText);
@@ -51,7 +53,6 @@ for (const name of SAVES) {
     if (name !== "after-interview") expect(reportIds.length, "報告書が無い（fixture が変わった？）").toBeGreaterThan(0);
     for (const id of reportIds) {
       await page.evaluate((x) => openReport(x), id);
-      await page.waitForTimeout(300);
       await expect(page.locator(".paper-sub").first(), `報告書 ${id} が開けない`).toBeVisible();
     }
 
@@ -59,33 +60,28 @@ for (const name of SAVES) {
     await page.evaluate(() => setRoute("home"));
     await expect(page.locator('button[data-room-object="book"]')).toHaveCount(1);
     await page.evaluate(() => setRoute("ecology"));
-    await page.waitForTimeout(200);
+    await expect.poll(() => page.evaluate(() => route), { message: "生態目録の画面に移れない" }).toBe("ecology");
     const named = await page.evaluate(() => Object.values(state.ecologyRecord ?? {}).filter((e) => e.nameConfirmedAt).map((e) => e.name));
     if (name === "after-name-seal") expect(named, "名前の封をした記録が無い（fixture が変わった？）").toEqual(["ふくみみ"]);
-    for (const n of named) expect(await page.evaluate(() => document.body.innerText)).toContain(n);
+    for (const n of named) await expect(page.locator("body")).toContainText(n);
 
     // 依頼が出せる（掲示板の先頭の依頼に、待機中の人間を1人出す）
     await page.evaluate(() => setRoute("quests"));
-    await page.waitForTimeout(300);
-    const titles = await page.evaluate(() => [...document.querySelectorAll(".quest-card h3")].map((h) => h.innerText));
-    expect(titles.length, "掲示板が空").toBeGreaterThan(0);
+    await expect.poll(() => page.evaluate(() => document.querySelectorAll(".quest-card h3").length), { message: "掲示板が空" }).toBeGreaterThan(0);
     await page.locator(".quest-card").first().click();
-    await page.waitForTimeout(250);
-    const picked = await page.evaluate(() => {
+    const freeCount = () => page.evaluate(() => [...document.querySelectorAll(".adventurer-card")].filter((c) => /待機中/.test(c.innerText) && !/エルシー/.test(c.innerText)).length);
+    await expect.poll(freeCount, { message: "待機中の冒険者が選べない" }).toBeGreaterThan(0);
+    await page.evaluate(() => {
       const free = [...document.querySelectorAll(".adventurer-card")].filter((c) => /待機中/.test(c.innerText) && !/エルシー/.test(c.innerText));
       free[0]?.click();
-      return free.length;
     });
-    expect(picked, "待機中の冒険者が選べない").toBeGreaterThan(0);
-    await page.waitForTimeout(250);
     const before = await page.evaluate(() => (state.expeditions ?? []).length);
-    await page.getByRole("button", { name: "遠征開始" }).click();
-    await page.waitForTimeout(300);
-    expect(await page.evaluate(() => (state.expeditions ?? []).length), "遠征が出せない").toBe(before + 1);
+    await page.getByRole("button", { name: "遠征開始" }).click(); // 押せる（有効になる）まで Playwright が待つ
+    await expect.poll(() => page.evaluate(() => (state.expeditions ?? []).length), { message: "遠征が出せない" }).toBe(before + 1);
 
     // リロードしても残る
     await page.reload();
-    await page.waitForTimeout(400);
+    await appReady(page);
     expect(await page.evaluate(() => state.player.interviewDone)).toBe(true);
     expect(errors).toEqual([]);
   });
