@@ -1148,6 +1148,10 @@ function createInitialState() {
     expeditions: [],
     // 帰還の通知は行列で持つ（同時に2本帰っても片方が消えないように）
     activeResultReportIds: [],
+    // ★ 休み（2026-12-09・P-054）。報告書を読み終えたあと、受付嬢が砂時計を返して始まる休憩。`null`＝休んでいない。
+    //   形：{ startAt, durationMs（素の長さ。倍率は終わりの時刻を出すときに掛ける＝遠征と同じ流儀）, startSeen, endSeen }。
+    //   旧セーブは `{ ...base, ...parsed }` で欠けが null で埋まる（`schemaVersion` は上げない＝EX-125 と同じ形）。
+    rest: null,
     worldState: {
       daysPassed: 0,
       // ★ 遠征が1本でも走っている区間の起点（2026-09-20・EX-138）。0本→1本で置き、1本→0本で畳む。
@@ -1243,6 +1247,7 @@ function loadState() {
     delete merged.expedition; // 旧キーは残さない（残すと次の保存で二重に書かれる）
     merged.activeResultReportIds = normalizeResultQueue(parsed);
     delete merged.activeResultReportId;
+    merged.rest = normalizeRest(parsed.rest); // 休み（P-054）：形が崩れていたら休んでいないことにする
     // 生態目録：名前キー → id キーへ移し替える（2026-09-17・EX-117。`schemaVersion` は上げない）
     // ★ 旧キー `beastLog` からも拾う（2026-09-17・EX-125 で内部名を改めたため）。
     //   ⚠️ **新旧のどちらか一方しか無い**のが普通なので、新を優先して片方だけ読む。
@@ -1304,6 +1309,13 @@ function normalizeDebt(raw) {
     ? Math.max(0, Math.min(MONEY_RULES.reliefPerBorrow, raw.reliefLeft))
     : (times > 0 ? MONEY_RULES.reliefPerBorrow : 0);
   return { active, timesBorrowed: times, reliefLeft };
+}
+
+// 休み（P-054）の保存の形を確かめる。崩れていたら null（休んでいない）
+function normalizeRest(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  if (!Number.isFinite(raw.startAt) || !Number.isFinite(raw.durationMs) || raw.durationMs <= 0) return null;
+  return { startAt: raw.startAt, durationMs: raw.durationMs, startSeen: !!raw.startSeen, endSeen: !!raw.endSeen };
 }
 
 // 帰還の通知（1件 → 行列）。★ 同時に2本帰ったとき、片方が黙って消えないようにする。
@@ -1905,6 +1917,8 @@ function closeBindRestoreConfirm() {
 }
 
 function setRoute(nextRoute) {
+  if (route === "notices") restMarkSeen(); // 受付嬢の窓を閉じる（P-054）：休みの一言を聞いた印。休みが終わっていれば片づける
+  if (nextRoute === "home" && restArmed) { restArmed = false; restBegin(); } // 届いた報告書を読み終えてホームに戻った（P-054）
   route = nextRoute;
   editingAdventurerId = null;
   if (route !== "menu") bindNoticeText = null; // メニューを離れたら「綴じた／戻った」の一行は捨てる（P-035。居残らせない）
@@ -3734,13 +3748,57 @@ function roomPartHtml(p) {
   const left = (H.axleX - H.pivotX * s) / H.standW * 100, top = (H.axleY - H.pivotY * s) / H.standH * 100;
   return `${img}<div class="hg-glass" style="left:${left.toFixed(3)}%;top:${top.toFixed(3)}%;width:${(s * 100).toFixed(3)}%;transform-origin:${(H.pivotX / H.glassW * 100).toFixed(3)}% ${(H.pivotY / H.glassH * 100).toFixed(3)}%"><svg class="hg-sand" viewBox="0 0 ${H.glassW} ${H.glassH}" aria-hidden="true">${roomHourglassSandSvg(0, false)}</svg><img src="${ROOM_ASSET_DIR}${H.glassImg}" alt="" draggable="false"></div>`;
 }
-// いま砂時計が見せるもの：いちばん早く帰る遠征の残りの割合（0〜1）。遠征が無ければ null
+// ── 休み（2026-12-09・P-054）────────────────────────────────────────────────────
+//   遠征（＝作業の時間）を終えて報告書を読んだら、受付嬢が砂時計を返し、休みの砂が落ちる（ポモドーロの休憩。作者の望み）。★ 値・言葉はすべて仮・作者未確認。
+//   ・始まる：届いた報告書を**初めて開いて**、閉じて（＝ホームに戻って）、ほかに遠征が出ていないとき。休んでいる最中なら、始め直さない。
+//     ★「読み終えた」は「閉じた」で仮決め（ホームに戻る setRoute("home") で始まる。開いたまま別の画面へ行っても、ホームに戻ったとき始まる）。
+//   ・長さ：data-time.js の masterRestTime.durationMs（5分・仮）。体験版の倍率は掛ける。砂は遠征と同じ見え方（色を変えない・絵は増やさない）。
+//   ・何も止めない：休みの間も依頼を選んで送り出せる。送り出したら休みは終わり（restEnd）、砂時計は遠征の砂に返る（P-053）。
+//   ・受付嬢の一言：休みの間は「始まり」、砂が落ちきったら「終わり」（まだ聞いていないとき）。★ 出し方は P-050 の吹き出し（印）と受付嬢の窓の一言に乗せる（新しい仕組みは作らない）。
+//     窓を閉じると「聞いた」印が付く（始まり＝startSeen・終わり＝endSeen。終わりを聞いたら休みの記録を畳む）。何かを鳴らす・知らせを出すことはしない。
+//   ・保存：state.rest（始めた時刻と長さ。終わりの時刻はそこから倍率を掛けて出す）。再読み込みしても続く。
+const REST_TEXT = {
+  start: "少し休みましょう。砂が落ちきるまで。",         // 休みの間、受付嬢の窓に出る一言（仮。話し手も仮）
+  end: "お休み、おしまいです。次の依頼、見てみますか？"  // 砂が落ちきったあと、まだ聞いていないときに出る一言（仮）
+};
+let restArmed = false; // 届いた報告書を初めて開いた：ホームに戻ったとき休みを始める用意（画面を閉じたら消える＝再読み込みで消えてよい）
+function restEndMs(rest = state.rest) { return rest.startAt + rest.durationMs / getDemoSpeed(); }
+function restIsActive(now = Date.now()) { return !!state.rest && now < restEndMs(); }
+function restBegin() {
+  if (state.gameOver || hasExpeditions()) return; // ほかの遠征が出ていれば始めない（砂時計はその遠征の残りを見せたまま）
+  if (restIsActive()) return;                      // 休んでいる最中の2通目では始め直さない
+  state.rest = { startAt: Date.now(), durationMs: window.masterRestTime.durationMs, startSeen: false, endSeen: false };
+  saveState();
+  roomHourglassQueueFlip();                        // 砂時計が返る（P-053 の動きをそのまま）
+}
+function restEnd() { restArmed = false; state.rest = null; } // 送り出したとき（保存は呼び側）
+// 受付嬢の窓の一言：休みの間は始まり／終わったあと聞いていなければ終わり／それ以外は null
+function restLineText(now = Date.now()) {
+  if (!state.rest) return null;
+  if (now < restEndMs()) return REST_TEXT.start;
+  return state.rest.endSeen ? null : REST_TEXT.end;
+}
+// 吹き出しを出すか：休みが始まって聞いていない／終わって聞いていない
+function restNoticePending(now = Date.now()) {
+  if (!state.rest) return false;
+  return now < restEndMs() ? !state.rest.startSeen : !state.rest.endSeen;
+}
+// 受付嬢の窓を閉じた：休みの一言を聞いた印。終わりを聞いたら休みの記録を畳む
+function restMarkSeen() {
+  if (!state.rest) return;
+  if (Date.now() < restEndMs()) state.rest.startSeen = true;
+  else state.rest = null;
+  saveState();
+}
+// いま砂時計が見せるもの：いちばん早く帰る遠征の残りの割合（0〜1）。遠征が無ければ休み（P-054）の残り。どちらも無ければ null
 function roomHourglassRemain(now = Date.now()) {
   let best = null;
   for (const e of getExpeditions()) {
     const end = expeditionRealEndMs(e);
     if (best === null || end < best.end) best = { end, dur: e.durationMs / getDemoSpeed() };
   }
+  // 遠征が1本も無いあいだ、休み（P-054）があれば休みの残りを見せる（休みは遠征を送り出すと終わるので、両方が並ぶことは無い）
+  if (!best && state.rest) best = { end: restEndMs(), dur: state.rest.durationMs / getDemoSpeed() };
   if (!best) return null;
   return Math.min(1, Math.max(0, (best.end - now) / Math.max(1, best.dur)));
 }
@@ -5069,7 +5127,7 @@ function homeNotices() {
 function tapReceptionist() {
   if (DEV_MODE && roomState.devEdit) return; // 置き直している間は働かせない（P-019）
   homeNoticesNow = homeNotices();
-  if (homeNoticesNow.length > 0 || state.gameOver) openHomeNotices();
+  if (homeNoticesNow.length > 0 || state.gameOver || restNoticePending()) openHomeNotices(); // 休みの一言（P-054）も窓で聞く
   else tapRoomReaction("receptionist");
 }
 // 窓を開く。★ setRoute を通さない：setRoute は「綴じた／戻った」の一行（bindNoticeText）を捨てるので、窓の中の綴じの項目に出せなくなる。窓を閉じる（setRoute("home")）ときに捨てる
@@ -5105,13 +5163,13 @@ function receptionWindowHtml() {
             <p class="eyebrow">Guild Reception</p>
             <h3>受付嬢</h3>
             ${state.gameOver ? gameOverReceptionWindowHtml() : `<div class="speech">
-              ${state.player?.name ? `${escapeHtml(state.player.name)}さん、` : ""}${unopened.length > 0
+              ${unopened.length === 0 && restLineText() ? escapeHtml(restLineText()) : `${state.player?.name ? `${escapeHtml(state.player.name)}さん、` : ""}${unopened.length > 0
                 ? `おかえりなさい。未開封の報告書が ${unopened.length} 通、届いています。落ち着いて、一通ずつ確認しましょう。`
                 : expeditions.length > 1
                   ? `遠征中の一行が${expeditions.length}組あります。扉の音がしたら、わたしが報告書をお持ちしますね。`
                   : expeditions.length === 1
                   ? "遠征中の一行があります。扉の音がしたら、わたしが報告書をお持ちしますね。"
-                  : "本日の依頼掲示板を確認できます。出発前の支給品も、忘れずに選んでくださいね。"}
+                  : "本日の依頼掲示板を確認できます。出発前の支給品も、忘れずに選んでくださいね。"}`}
             </div>`}
             <div class="button-row" style="margin-top: 16px;">
               ${state.gameOver ? "" : `<button class="primary-button" onclick="setRoute('quests')">依頼を選ぶ</button>`}
@@ -5142,7 +5200,7 @@ function renderNotices() {
 }
 // 受付嬢の頭の上の吹き出し（印）。知らせ（か運営不能）があるあいだ出す。押すと受付嬢と同じ動き。大きさ・形は style.css の .room-notice-bubble（仮）
 function roomNoticeBubbleHtml() {
-  if (!(homeNoticesNow.length > 0 || state.gameOver)) return "";
+  if (!(homeNoticesNow.length > 0 || state.gameOver || restNoticePending())) return "";
   return `<button class="room-notice-bubble" type="button" data-room-object="notice-bubble" aria-label="${HOME_NOTICE_TEXT.bubbleLabel}" style="left:${+ROOM_RECEPTIONIST_CENTER.toFixed(2)}%;top:${ROOM_NOTICE_BUBBLE_TOP}%" onclick="tapReceptionist()"><span aria-hidden="true">${HOME_NOTICE_TEXT.bubbleMark}</span></button>`;
 }
 
@@ -7173,6 +7231,7 @@ function startExpedition() {
   selectedAdventurerIds = [];
   selectedSharedItems = [];
   selectedObsHolders = [];
+  restEnd(); // 送り出したら休みは終わる（P-054。saveState の前に畳む）
   saveState();
   // ★ エルシーの動き（P-030）：一行に入っていれば出発前に走る。入れずに出発したときは置いていかれてため息（エルシーがギルドにいるときだけ。roomElsieStartPending が見る）
   roomElsieQueue(expedition.adventurerIds.includes("adv_elsie") ? "depart" : "left");
@@ -7213,7 +7272,10 @@ function dismissResultReportId(id) {
 function openReport(id) {
   const report = state.reports.find((item) => item.id === id);
   if (!report) return;
-  if (!report.opened) roomElsieQueue("greet"); // 帰還の報告を初めて読んだ：ホームに戻ったとき、エルシーが出迎える（P-030）
+  if (!report.opened) {
+    roomElsieQueue("greet"); // 帰還の報告を初めて読んだ：ホームに戻ったとき、エルシーが出迎える（P-030）
+    restArmed = true;        // 休みの用意（P-054）：読み終えてホームに戻ったとき、ほかに遠征が出ていなければ休みが始まる
+  }
   report.opened = true;
   // ★ 報告書を開いた＝行方不明が判明した（2026-08-18・EX-070。名簿で見たときと同じ扱い）。
   (report.hiddenTags?.missingIds ?? []).forEach((advId) => revealMissing(getAdventurer(advId)));
@@ -13505,6 +13567,17 @@ window.debugFieldworkSim = function (questId = "quest_herb", trials = 200, party
   return tally;
 };
 // === 非戦闘依頼の共通経路ここまで ============================================
+
+// 休み（P-054）の砂を毎秒合わせる。★ 遠征が無いと毎秒の再描画（下）が走らないので、休みのあいだだけここで動かす。
+//   砂が落ちきった瞬間だけ描き直す（吹き出しと窓の一言を「終わり」に切り替えるため）。
+let restLastEnded = null;
+setInterval(() => {
+  if (!state.rest) { restLastEnded = null; return; }
+  const ended = Date.now() >= restEndMs();
+  if (restLastEnded !== null && ended !== restLastEnded) { restLastEnded = ended; render(); return; }
+  restLastEnded = ended;
+  if (!ended && roomView?.isConnected) syncRoomHourglass(roomView);
+}, 1000);
 
 // === 起動（このファイルの最後） ===============================================
 // ★ 毎秒の再描画と初回描画は**必ずここ＝評価がすべて終わったあと**に置く（2026-09-18・EX-130）。
