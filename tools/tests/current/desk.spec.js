@@ -2,7 +2,7 @@
 //   置かれる順は app.js の ROOM_DESK_ORDER（1か所の表）：ペン＝最初から／砂時計＝最初の遠征を送り出したとき／開いた帳面（書類・書類の山）＝最初の報告書が届いたとき／閉じた本（生態目録）＝最初の生き物に出会ったとき。
 //   置かれる前は絵（パーツ）も押せる枠も出さない。ただ出る（演出は作らない）。背景の絵は手前の机を空にした版（*-empty）で、タイトル画面も同じ。
 const { test, expect } = require("@playwright/test");
-const { PLAIN_URL, freshPage, interview, departQuest } = require("../helpers/app");
+const { PLAIN_URL, freshPage, interview, departQuest, seedFirstReport, seedFirstCreature } = require("../helpers/app");
 
 const SEASONS = ["spring", "summer", "autumn", "winter"];
 
@@ -10,20 +10,6 @@ const SEASONS = ["spring", "summer", "autumn", "winter"];
 const shownParts = (page) => page.evaluate(() => [...document.querySelectorAll(".room-part")].filter((n) => !n.hidden).map((n) => n.dataset.part));
 // 押せる枠（button）・枠だけ（span）の物の id
 const objectIds = (page) => page.evaluate(() => [...document.querySelectorAll(".room-objects [data-room-object]")].map((n) => `${n.tagName.toLowerCase()}:${n.dataset.roomObject}`));
-
-async function seedFirstReport(page) {
-  await page.evaluate(() => {
-    const r = generateReport({ questId: "quest_tavern_errand", adventurerIds: ["adv_mina"], adventurerItemIds: {}, seed: 1, departTimeOfDay: "昼", departWeather: "晴れ", startTime: 0, durationMs: 1 });
-    r.id = "report_desk_seed"; r.opened = true;
-    state.reports.unshift(r); saveState(); render();
-  });
-}
-async function seedFirstCreature(page) {
-  await page.evaluate(() => {
-    state.ecologyRecord = { er_t: { id: "er_t", target: "森喰い兎", name: null, nameDraft: "", nameConfirmedAt: null, area: "", category: "", confirmed: [], guess: "", nextCheck: "", legacy: "" } };
-    saveState(); render();
-  });
-}
 
 test("順の表は1か所：ペン→砂時計→開いた帳面→閉じた本。表に無い物（寝床）は常に出る", async ({ page }) => {
   const errors = await freshPage(page);

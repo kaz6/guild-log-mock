@@ -171,6 +171,22 @@ async function waitForReturn(page, reportsBefore, timeoutMs = 30_000) {
   await page.waitForTimeout(600);
 }
 
+// ★ 手前の机は最初は空（P-055）。開いた帳面（＝書類・書類の山の押せる枠）と砂時計は最初の報告書が届いてから、閉じた本（＝生態目録）は最初の生き物に出会ってから置かれる。
+//   書類・書類の山・本・砂時計を触る試験は、先にこれで置く（本物の報告書・生態目録の枠を積む。どちらも保存して描き直す。報告書は「開封済み」）。
+async function seedFirstReport(page, id = "report_desk_seed") {
+  await page.evaluate((rid) => {
+    const r = generateReport({ questId: "quest_tavern_errand", adventurerIds: ["adv_mina"], adventurerItemIds: {}, seed: 1, departTimeOfDay: "昼", departWeather: "晴れ", startTime: 0, durationMs: 1 });
+    r.id = rid; r.opened = true;
+    state.reports.unshift(r); saveState(); render();
+  }, id);
+}
+async function seedFirstCreature(page) {
+  await page.evaluate(() => {
+    state.ecologyRecord = { er_t: { id: "er_t", target: "森喰い兎", name: null, nameDraft: "", nameConfirmedAt: null, area: "", category: "", confirmed: [], guess: "", nextCheck: "", legacy: "" } };
+    saveState(); render();
+  });
+}
+
 // ★ 出来事の知らせ（P-050）は、部屋の下のカードではなく、受付嬢の窓（route "notices"）の中に出る。
 //   知らせのカードを見る・押す試験は、先にこれで窓の中でその知らせを開く（id は app.js の homeNotices：return／money／talk／bond／ecology／bind／trialEnd）。
 //   ★ 画面の押し方（吹き出し→一覧→項目）は home-notices.spec.js で確かめている。ここは近道（開く先は同じ）。
@@ -179,4 +195,4 @@ async function openNotice(page, id) {
   await page.waitForFunction(() => route === "notices" && !!document.querySelector("#screenBody .card"), undefined, { timeout: 15_000, polling: 50 });
 }
 
-module.exports = { openNotice, REPO, URL, PLAIN_URL, skipTitle, freshPage, interview, boardTitles, seedClearedQuests, departQuest, waitForReturn };
+module.exports = { seedFirstReport, seedFirstCreature, openNotice, REPO, URL, PLAIN_URL, skipTitle, freshPage, interview, boardTitles, seedClearedQuests, departQuest, waitForReturn };

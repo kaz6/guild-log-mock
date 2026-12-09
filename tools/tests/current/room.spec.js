@@ -1,22 +1,7 @@
 // ホームの窓（EX-161 段階1）。触れる物から今ある画面を開く。2026-11-27・P-015：3枚と ◀▶ をやめ、横長の部屋1枚の背景（絵の層）にした。
 const { test, expect } = require("@playwright/test");
-const { PLAIN_URL, freshPage, interview, seedClearedQuests, departQuest } = require("../helpers/app");
+const { PLAIN_URL, freshPage, interview, seedClearedQuests, departQuest, seedFirstReport, seedFirstCreature } = require("../helpers/app"); // seedFirst*：机の物を置く（P-055）
 
-// ★ 手前の机は最初は空（P-055）。開いた帳面（＝書類・書類の山）は最初の報告書が届いてから、閉じた本（＝生態目録）は最初の生き物に出会ってから、砂時計は最初の遠征を出してから置かれる。
-//   書類・書類の山・本を押す試験は、先に置く（本物の報告書・生態目録の枠を積む）。
-async function seedFirstReport(page) {
-  await page.evaluate(() => {
-    const r = generateReport({ questId: "quest_tavern_errand", adventurerIds: ["adv_mina"], adventurerItemIds: {}, seed: 1, departTimeOfDay: "昼", departWeather: "晴れ", startTime: 0, durationMs: 1 });
-    r.id = "report_room_seed"; r.opened = true;
-    state.reports.unshift(r); saveState(); render();
-  });
-}
-async function seedFirstCreature(page) {
-  await page.evaluate(() => {
-    state.ecologyRecord = { er_t: { id: "er_t", target: "森喰い兎", name: null, nameDraft: "", nameConfirmedAt: null, area: "", category: "", confirmed: [], guess: "", nextCheck: "", legacy: "" } };
-    saveState(); render();
-  });
-}
 
 
 test.describe("ホームの窓（EX-161）", () => {
@@ -232,7 +217,8 @@ test.describe("物の置き場所（絵の物に合わせた枠・P-017／ほか
       render();
     });
     await seedFirstReport(page); // 書類・書類の山は最初の報告書が届いてから（P-055）
-    const ids = await page.locator(".room-objects [data-room-object]").evaluateAll((els) => els.map((e) => e.dataset.roomObject));
+    // 報告書を積むと出来事の吹き出し（P-050 の notice-bubble）が出る。物の枠ではないので数えない
+    const ids = (await page.locator(".room-objects [data-room-object]").evaluateAll((els) => els.map((e) => e.dataset.roomObject))).filter((id) => id !== "notice-bubble");
     expect(ids.slice().sort()).toEqual(ALL_IDS);
     expect(errors).toEqual([]);
   });
