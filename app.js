@@ -2710,7 +2710,7 @@ function renderTitle() {
   if (el.dataset.ready === "1") return;
   el.dataset.ready = "1";
   el.innerHTML = `
-    <img class="title-bg" src="${ROOM_ASSET_DIR}${titleBackgroundFile()}" alt="" draggable="false" style="object-position:${ROOM_RECEPTIONIST_CENTER.toFixed(1)}% 50%">
+    <img class="title-bg" src="${ROOM_ASSET_DIR}${titleBackgroundFile()}" alt="" draggable="false">
     <div class="title-band">
       <p class="title-author">${TITLE_TEXT.author}</p>
       <h1 class="title-name">${TITLE_TEXT.name}</h1>
@@ -2722,6 +2722,37 @@ function renderTitle() {
   el.hidden = false;
   document.body.classList.add("title-open");
   el.querySelector(".title-start").focus({ preventScroll: true });
+  startTitlePan(el);
+}
+// ── タイトルの背景を左右に往復させる（2026-12-09・P-052。★ 速さ・形は仮＝作者が見て決める）──
+//   部屋の絵を画面の高さに合わせて置き（cover）、横にはみ出す分（--title-pan）だけ、左端から右端、右端から左端へ、を繰り返す。
+//   動かすのは transform だけ（スクロール位置は動かさない）。速さ（片道の秒数）は style.css の --title-pan-duration の1か所。
+//   はみ出さない画面（PC の広い画面など）では --title-pan が 0 になり、動かさない。動きを減らす設定の人にも CSS 側で動かさない（左端で止める）。
+//   ★ 部屋の押せる枠・札は、タイトルの背景（絵の1枚）には元から無い。ここでも足さない。
+function layoutTitleBg(el) {
+  const img = el.querySelector(".title-bg");
+  if (!img || !img.naturalWidth || !img.naturalHeight) return;
+  const cw = el.clientWidth, ch = el.clientHeight;
+  if (!cw || !ch) return;
+  const scale = Math.max(cw / img.naturalWidth, ch / img.naturalHeight); // cover（今までと同じ。高さに合わせ、足りなければ幅に合わせる）
+  const w = img.naturalWidth * scale, h = img.naturalHeight * scale;
+  const pan = +Math.max(0, w - cw).toFixed(2); // 横にはみ出す分（丸めない＝右端でちょうど画面の端に合う）
+  img.style.width = w.toFixed(2) + "px";
+  img.style.height = h.toFixed(2) + "px";
+  img.style.top = ((ch - h) / 2).toFixed(2) + "px"; // 縦は真ん中（今までの object-position 50%）
+  img.style.setProperty("--title-pan", pan + "px");
+  img.classList.toggle("title-bg-pan", pan > 1);
+}
+let titlePanCleanup = null;
+function startTitlePan(el) {
+  if (titlePanCleanup) titlePanCleanup();
+  const img = el.querySelector(".title-bg");
+  if (!img) return;
+  const apply = () => layoutTitleBg(el);
+  window.addEventListener("resize", apply);
+  img.addEventListener("load", apply);
+  titlePanCleanup = () => { window.removeEventListener("resize", apply); img.removeEventListener("load", apply); titlePanCleanup = null; };
+  apply(); // 絵が読み込み済みならすぐ。まだなら load で
 }
 // ── 「ホーム画面に置く」（2026-12-08・P-043。★ 文言はすべて仮＝作者未確認。ボタンの名前だけ作者の言葉）──
 //   タイトル画面の #titleInstallSlot に出す。出し分け：
@@ -2790,6 +2821,7 @@ window.addEventListener("appinstalled", () => { installPromptEvent = null; rende
 function closeTitle() {
   if (!titleOpen) return;
   titleOpen = false;
+  if (titlePanCleanup) titlePanCleanup();
   const el = document.getElementById("titleScreen");
   if (el) { el.hidden = true; el.replaceChildren(); el.dataset.ready = ""; }
   document.body.classList.remove("title-open");

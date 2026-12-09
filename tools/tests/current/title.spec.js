@@ -139,3 +139,150 @@ test("先読みが済んでいなくても、押せばすぐ次の画面が出�
   await page.locator("#titleScreen .title-start").click();
   await expect(page.getByText("ようこそ、西端ギルドへ！").first()).toBeVisible({ timeout: 2000 });
 });
+
+// ── P-052：タイトルの背景の部屋を、左右にゆっくり往復させる（★ 速さ・形は仮。作者がスマホで見て決める）──
+//   動きは CSS アニメーション（transform）なので、試験は Web Animations API で時刻を指して位置を読む（40秒待たない）。
+const PHONE = { width: 390, height: 844 }; // スマホ縦。絵（約2:1）は高さに合わせると横にはみ出す
+
+async function bgState(page) {
+  return page.evaluate(() => {
+    const img = document.querySelector("#titleScreen .title-bg");
+    const cs = getComputedStyle(img);
+    const r = img.getBoundingClientRect();
+    return {
+      cls: img.classList.contains("title-bg-pan"),
+      pan: parseFloat(img.style.getPropertyValue("--title-pan")),
+      name: cs.animationName, dur: cs.animationDuration, ease: cs.animationTimingFunction,
+      dir: cs.animationDirection, iter: cs.animationIterationCount,
+      anims: img.getAnimations().length,
+      left: r.left, right: r.right, vw: document.documentElement.clientWidth, h: r.height, vh: window.innerHeight
+    };
+  });
+}
+async function bgAt(page, ms) { // 往復の ms ミリ秒目の絵の左端・右端
+  return page.evaluate((t) => {
+    const img = document.querySelector("#titleScreen .title-bg");
+    const a = img.getAnimations()[0];
+    a.pause(); a.currentTime = t;
+    const r = img.getBoundingClientRect();
+    return { left: r.left, right: r.right };
+  }, ms);
+}
+
+test("P-052 スマホ縦：背景が横にはみ出す分だけ、片道40秒で左右に往復する（左端から始まり、端で向きが変わる）", async ({ page }) => {
+  await page.setViewportSize(PHONE);
+  const errors = await openTitle(page);
+  const s = await bgState(page);
+  expect(s.cls).toBe(true);
+  expect(s.pan).toBeGreaterThan(300); // 高さに合わせた絵は幅より広い
+  expect(s.name).toBe("title-pan");
+  expect(s.dur).toBe("40s"); // 速さの仮（片道）。直す場所は style.css の --title-pan-duration の1か所
+  expect(s.ease).toBe("ease-in-out"); // 端では少しゆっくり止まって折り返す
+  expect(s.dir).toBe("alternate");
+  expect(s.iter).toBe("infinite");
+  expect(Math.abs(s.h - s.vh), "絵は画面の高さに合わせる").toBeLessThan(2);
+
+  const T = 40000;
+  const start = await bgAt(page, 0);
+  expect(start.left, "左端（奥のアーチ側）から始まる").toBeCloseTo(0, 1);
+  const end = await bgAt(page, T);
+  expect(end.right, "右端まで行く").toBeCloseTo(s.vw, 1);
+  expect(end.left).toBeLessThan(-300);
+  const back = await bgAt(page, 2 * T);
+  expect(back.left, "右端まで行ったら左端へ戻る").toBeCloseTo(0, 1);
+  const mid = await bgAt(page, T + T / 2);
+  expect(mid.left, "戻る道の途中（ease-in-out の真ん中）").toBeCloseTo(end.left / 2, 0);
+  // 端の手前と手前（折り返しの前後）：右端より外へ行かない。折り返しの前は左へ進み、折り返しのあとは右へ戻る
+  const before = await bgAt(page, T - 3000), after = await bgAt(page, T + 3000);
+  expect(before.left).toBeGreaterThan(end.left);
+  expect(after.left).toBeGreaterThan(end.left);
+  const before2 = await bgAt(page, T - 6000);
+  expect(before2.left, "折り返しの前は左へ進んでいる").toBeGreaterThan(before.left);
+  const after2 = await bgAt(page, T + 6000);
+  expect(after2.left, "折り返しのあとは右へ戻っている").toBeGreaterThan(after.left);
+  for (const t of [0, 5000, T / 2, T, T + 5000, 2 * T, 2.5 * T]) { // どの時刻も、絵が画面を覆っている（隙間が出ない）
+    const p = await bgAt(page, t);
+    expect(p.left).toBeLessThanOrEqual(0.5);
+    expect(p.right).toBeGreaterThanOrEqual(s.vw - 0.5);
+  }
+  expect(errors).toEqual([]);
+});
+
+test("P-052 実時間でも動く：時間をおくと位置が変わる（速さは1か所の値で変わる）", async ({ page }) => {
+  await page.setViewportSize(PHONE);
+  await openTitle(page);
+  await page.evaluate(() => { document.getElementById("titleScreen").style.setProperty("--title-pan-duration", "6s"); }); // 速さを1か所の値で変えられる
+  const a = await page.evaluate(() => document.querySelector("#titleScreen .title-bg").getBoundingClientRect().left);
+  await page.waitForTimeout(1500);
+  const b = await page.evaluate(() => document.querySelector("#titleScreen .title-bg").getBoundingClientRect().left);
+  expect(b, "左へ（絵が右へ動いて見える）動いた").toBeLessThan(a - 20);
+  expect(await page.evaluate(() => getComputedStyle(document.querySelector("#titleScreen .title-bg")).animationDuration)).toBe("6s");
+});
+
+test("P-052 画面の向きや大きさが変わっても、はみ出す分を取り直す（覆ったまま）", async ({ page }) => {
+  await page.setViewportSize(PHONE);
+  await openTitle(page);
+  const before = await bgState(page);
+  await page.setViewportSize({ width: 600, height: 844 });
+  await page.waitForTimeout(150);
+  const after = await bgState(page);
+  expect(after.pan, "画面が広くなればはみ出す分は減る").toBeLessThan(before.pan);
+  expect(after.pan).toBeGreaterThan(100);
+  const end = await bgAt(page, 40000);
+  expect(end.right).toBeCloseTo(after.vw, 1);
+});
+
+test("P-052 横にはみ出さない広い画面では動かさない", async ({ page }) => {
+  await page.setViewportSize({ width: 2400, height: 600 }); // 絵（約2:1）より横長
+  await openTitle(page);
+  const s = await bgState(page);
+  expect(s.cls).toBe(false);
+  expect(s.pan).toBe(0);
+  expect(s.name).toBe("none");
+  expect(s.anims).toBe(0);
+  expect(s.left).toBeCloseTo(0, 1);
+  expect(s.right).toBeCloseTo(s.vw, 1);
+});
+
+test("P-052 動きを減らす設定では動かさず、左端で止める", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize(PHONE);
+  await openTitle(page);
+  const s = await bgState(page);
+  expect(s.pan).toBeGreaterThan(300); // はみ出しはあるが
+  expect(s.name).toBe("none");
+  expect(s.anims).toBe(0);
+  expect(s.left, "左端で止まる").toBeCloseTo(0, 1);
+  await page.waitForTimeout(800);
+  expect((await bgState(page)).left).toBeCloseTo(0, 1);
+});
+
+test("P-052 タイトルの背景に部屋の札・押せる枠は出ない。押しても何も起きない", async ({ page }) => {
+  await page.setViewportSize(PHONE);
+  await openTitle(page);
+  expect(await page.evaluate(() => document.querySelectorAll("[data-room-object], .room-hit, .room-thing, .room-frame").length)).toBe(0);
+  expect(await page.locator("#titleScreen button").count()).toBe(1); // 「はじめる」だけ（置ける端末の「ホーム画面に置く」は別）
+  await page.mouse.click(60, 120); // 背景の上のほう
+  await page.mouse.click(330, 700); // 背景の下のほう
+  await page.waitForTimeout(200);
+  expect(await page.evaluate(() => titleOpen)).toBe(true);
+  await expect(page.locator("#titleScreen")).toBeVisible();
+});
+
+test("P-052 題名の帯とボタンは動かない：背景が動いても同じ位置で、押せる", async ({ page }) => {
+  await page.setViewportSize(PHONE);
+  await openTitle(page);
+  const pos = () => page.evaluate(() => {
+    const r = (s) => { const b = document.querySelector(s).getBoundingClientRect(); return [b.left, b.top, b.width, b.height].map((n) => Math.round(n)); };
+    return { band: r("#titleScreen .title-band"), name: r("#titleScreen .title-name"), start: r("#titleScreen .title-start") };
+  });
+  const first = await pos();
+  await bgAt(page, 25000);
+  expect(await pos()).toEqual(first);
+  const nameBox = await page.locator("#titleScreen .title-name").boundingBox();
+  expect(nameBox.x).toBeGreaterThanOrEqual(0);
+  expect(nameBox.x + nameBox.width).toBeLessThanOrEqual(PHONE.width + 1); // 題名が画面からはみ出さない
+  await page.locator("#titleScreen .title-start").click();
+  await expect(page.getByText("ようこそ、西端ギルドへ！").first()).toBeVisible({ timeout: 2000 });
+  expect(await page.evaluate(() => titlePanCleanup)).toBeNull(); // 閉じたら大きさの見張りを外す
+});
