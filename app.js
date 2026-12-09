@@ -3634,13 +3634,186 @@ const ROOM_HIT_MARGIN_Y = 3;
 //   値は仮（作者未確認）。初めの値は相談チャットが夏の昼の絵で目測した仮置き。寝床の y は 69.4→70.1：カウンターの枠（y43.3〜55.4）と枠が 0.6% 重なったため少し下げた。
 const ROOM_PARTS = [
   { id: "elsie", img: "parts/elsie-bed.webp", iw: 403, ih: 294, x: 73.8, y: 70.1, w: 9.9, shadow: { cx: 0.5, sw: 1.05, ar: 3 } },  // エルシーの寝床（丸いもふもふ）。扉の前の陽だまり
-  { id: "pen", img: "parts/pen.webp", iw: 300, ih: 452, x: 73.1, y: 94.5, w: 7, shadow: { cx: 0.3, sw: 0.65, ar: 4 } }          // ガラスのインク壺に長い羽根ペン。手前の机の右
+  { id: "pen", img: "parts/pen.webp", iw: 300, ih: 452, x: 73.1, y: 94.5, w: 7, shadow: { cx: 0.3, sw: 0.65, ar: 4 } },         // ガラスのインク壺に長い羽根ペン。手前の机の右
+  { id: "hourglass", img: "parts/hourglass-stand.webp", iw: 326, ih: 489, x: 68.5, y: 45.2, w: 8, shadow: { cx: 0.5, sw: 0.85, ar: 3.5 } } // 砂時計（P-053）。根の台（ガラス無し）。ガラスと砂は ROOM_HOURGLASS・roomPartHtml。受付のカウンターの上（仮・作者未確認）
 ];
 // パーツの絵の枠（押せる枠・絵の上の％）。絵の真ん中・下端を基準に、絵の縦横比から高さを出す
 function roomPartBox(id) {
   const p = roomPartNow(ROOM_PARTS.find((q) => q.id === id));
   const h = p.w * (p.ih / p.iw) * (ROOM_IMG_W / ROOM_IMG_H);
   return { x: +(p.x - p.w / 2).toFixed(2), y: +(p.y - h).toFixed(2), w: p.w, h: +h.toFixed(2) };
+}
+// ── ホームの砂時計（2026-12-09・P-053）──────────────────────────────────────────
+//   ★ 台（根の枝の腕つき・ガラス無し）は ROOM_PARTS の "hourglass"。ガラス（上下の蓋・胴の帯・左右の軸つき）は台の上の別の層で、胴の帯の真ん中を軸に回る。
+//   ★ 砂は絵に描かず、画面のコードで描く（SVG。ガラスの絵と同じ座標＝832×1248）。ガラスの絵の下に置く＝砂はガラス越しに見える。
+//     上の砂＝残りの割合・下の砂＝過ぎた割合。遠征中は、くびれから細い筋が落ちる。遠征が無いときは全部下・筋なし。
+//   ★ どの遠征の残りか：いちばん早く帰る遠征（終わりの時刻は expeditionRealEndMs＝体験版の倍率を含む）。
+//   ★ 出発したら返る：遠征を送り出すと、ガラスが 180 度回り（flipMs）、回り終えたら新しい残りの量で落ちはじめる。台は動かない。
+//     動きを減らす設定（prefers-reduced-motion）では回さず、すぐ新しい量にする。
+//   ★ 押したときの動きはまだ作らない（押せる枠も出さない）。値はすべて仮・作者未確認（相談チャットの仮決め＋係の仮決め）。
+//   ★ 置き直しは ?dev=1 のパーツの道具（P-019）で台ごと動く（ガラス・砂は台の箱の中の％で置いてある）。
+const ROOM_HOURGLASS = {
+  flipMs: 1200,                       // 返る時間（仮）
+  glassImg: "parts/hourglass-glass.webp", glassIw: 195, glassIh: 293, // ガラスの絵（表示用の版。縦横比に使う）
+  scale: 0.56,                        // ガラスを台に対して縮める倍率（元の絵のまま 1。仮。軸の先が台の受け金具に触れる値。見本の組み上がりは約 0.53）
+  // 台の絵（832×1248）の中の、ガラスの軸の真ん中（腕の受け金具の高さ）
+  standW: 832, standH: 1248, axleX: 415.5, axleY: 521,
+  // ガラスの絵（832×1248）の中の、胴の帯の真ん中（回る軸）と、砂の形
+  glassW: 832, glassH: 1248, pivotX: 415.5, pivotY: 619,
+  sandColor: "#f2bf55", sandEdge: "#c48a2a", // 見本の砂の色（はちみつ色）に寄せる
+  // 上の胴の内側の半幅（ガラスの絵の y ごと。縁の線の分を引いてある）。下の胴は pivotY を軸にした鏡
+  bulb: [[205, 165.5], [215, 174.5], [225, 182], [235, 189], [245, 194.5], [255, 200], [265, 204.5], [275, 208.5], [285, 212], [295, 215], [305, 217.5], [315, 219.5], [325, 220.5], [335, 221.5], [345, 222.5], [355, 221.5], [365, 221], [375, 220], [385, 218], [395, 216], [405, 212.5], [415, 209.5], [425, 205.5], [435, 201], [445, 196], [455, 190], [465, 183.5], [475, 177], [485, 169], [495, 160], [505, 151], [515, 140.5], [525, 129.5], [535, 116.5], [545, 104], [555, 90], [565, 76.5], [575, 64.5], [585, 52], [592, 46]],
+  streamW: 11                         // 落ちる筋の太さ（ガラスの絵の px）
+};
+// 上の胴の幅の表から、面積の累積（くびれから上へ）を一度だけ作る
+const ROOM_HOURGLASS_AREA = (() => {
+  const b = ROOM_HOURGLASS.bulb;
+  const cum = new Array(b.length).fill(0); // cum[i]＝b[i] からくびれ（末尾）までの面積
+  for (let i = b.length - 2; i >= 0; i--) cum[i] = cum[i + 1] + (b[i + 1][0] - b[i][0]) * (b[i][1] + b[i + 1][1]);
+  return cum;
+})();
+// 上の胴で、くびれからの面積が frac（0〜1）になる高さ（上の胴の座標系の y）
+function roomHourglassLevel(frac) {
+  const b = ROOM_HOURGLASS.bulb, cum = ROOM_HOURGLASS_AREA;
+  const want = Math.min(1, Math.max(0, frac)) * cum[0];
+  for (let i = b.length - 2; i >= 0; i--) {
+    if (want <= cum[i]) return b[i + 1][0] - (b[i + 1][0] - b[i][0]) * ((want - cum[i + 1]) / (cum[i] - cum[i + 1] || 1));
+  }
+  return b[0][0];
+}
+// 上の胴の座標系の y での内側の半幅
+function roomHourglassHalf(y) {
+  const b = ROOM_HOURGLASS.bulb;
+  if (y <= b[0][0]) return b[0][1];
+  for (let i = 0; i < b.length - 1; i++) {
+    if (y <= b[i + 1][0]) return b[i][1] + (b[i + 1][1] - b[i][1]) * ((y - b[i][0]) / (b[i + 1][0] - b[i][0]));
+  }
+  return b[b.length - 1][1];
+}
+// 砂の SVG の中身。upper＝上の胴の砂の割合（0〜1）／stream＝くびれから筋を落とすか。★ 遠征の状態は読まない（呼ぶ側が決める）
+function roomHourglassSandSvg(upper, stream) {
+  const H = ROOM_HOURGLASS, cx = H.pivotX, mirror = 2 * H.pivotY;
+  const r = Math.min(1, Math.max(0, upper));
+  const f = 1 - r;
+  const b = H.bulb, neck = b[b.length - 1][0];
+  const fmt = (n) => n.toFixed(1);
+  let out = "";
+  // 上の砂：水面からくびれまで。左の縁を下りて、右の縁を上る
+  if (r > 0.002) {
+    const y0 = roomHourglassLevel(r);
+    const left = [[y0, roomHourglassHalf(y0)], ...b.filter(([y]) => y > y0)];
+    const d = left.map(([y, h]) => `${fmt(cx - h)},${fmt(y)}`).join(" L") + " L" + [...left].reverse().map(([y, h]) => `${fmt(cx + h)},${fmt(y)}`).join(" L") + " Z";
+    out += `<path class="hg-up" d="M${d}" fill="${H.sandColor}" stroke="${H.sandEdge}" stroke-width="3" stroke-linejoin="round"/>`;
+  }
+  // 下の砂：底から水面まで（山なり）。下の胴は上の胴の鏡（y' = mirror − y）
+  let peak = null;
+  if (f > 0.002) {
+    const yp = roomHourglassLevel(r);               // 鏡の座標（下の胴は上の胴の鏡）で、底（=205）から水面まで砂がある。底から数えた面積が f ＝ くびれから数えた面積が r
+    const level = mirror - yp;                      // 実際の y（水面）
+    const bump = Math.min(30, 150 * f, 150 * (1 - f)); // 山の高さ（空と満杯の近くでは無し）
+    const hw = roomHourglassHalf(yp);
+    // 左の縁を底から水面へ上がり、山をまたいで、右の縁を底へ下りる（底＝鏡の座標で小さい y）
+    const edge = [...b.filter(([y]) => y < yp), [yp, hw]].map(([y, h]) => [mirror - y, h]).sort((a, c) => c[0] - a[0]);
+    const L = edge.map(([y, h]) => `${fmt(cx - h)},${fmt(y)}`).join(" L");
+    const R = [...edge].reverse().map(([y, h]) => `${fmt(cx + h)},${fmt(y)}`).join(" L");
+    out += `<path class="hg-low" d="M${L} Q${fmt(cx)},${fmt(level - 2 * bump)} ${fmt(cx + hw)},${fmt(level)} L${R} Z" fill="${H.sandColor}" stroke="${H.sandEdge}" stroke-width="3" stroke-linejoin="round"/>`;
+    peak = level - bump;
+  }
+  // 落ちる筋：くびれから、下の砂の山の頂へ（上に砂が残っているあいだだけ）
+  if (stream && r > 0.002) {
+    const y1 = peak ?? (mirror - roomHourglassLevel(0));
+    out += `<line class="hg-stream" x1="${fmt(cx)}" y1="${fmt(neck + 6)}" x2="${fmt(cx)}" y2="${fmt(y1)}" stroke="${H.sandColor}" stroke-width="${H.streamW}" stroke-linecap="round"/>`;
+  }
+  return out;
+}
+// パーツ1つ分の中身（部屋の絵の層）。砂時計だけ、台の上にガラスと砂を重ねる（ほかは絵1枚）
+function roomPartHtml(p) {
+  const img = `<img src="${ROOM_ASSET_DIR}${p.img}" alt="" draggable="false">`;
+  if (p.id !== "hourglass") return img;
+  const H = ROOM_HOURGLASS, s = H.scale;
+  const left = (H.axleX - H.pivotX * s) / H.standW * 100, top = (H.axleY - H.pivotY * s) / H.standH * 100;
+  return `${img}<div class="hg-glass" style="left:${left.toFixed(3)}%;top:${top.toFixed(3)}%;width:${(s * 100).toFixed(3)}%;transform-origin:${(H.pivotX / H.glassW * 100).toFixed(3)}% ${(H.pivotY / H.glassH * 100).toFixed(3)}%"><svg class="hg-sand" viewBox="0 0 ${H.glassW} ${H.glassH}" aria-hidden="true">${roomHourglassSandSvg(0, false)}</svg><img src="${ROOM_ASSET_DIR}${H.glassImg}" alt="" draggable="false"></div>`;
+}
+// いま砂時計が見せるもの：いちばん早く帰る遠征の残りの割合（0〜1）。遠征が無ければ null
+function roomHourglassRemain(now = Date.now()) {
+  let best = null;
+  for (const e of getExpeditions()) {
+    const end = expeditionRealEndMs(e);
+    if (best === null || end < best.end) best = { end, dur: e.durationMs / getDemoSpeed() };
+  }
+  if (!best) return null;
+  return Math.min(1, Math.max(0, (best.end - now) / Math.max(1, best.dur)));
+}
+const roomHourglass = { pending: false, at: 0, flipping: false, timer: 0, until: 0 };
+const ROOM_HOURGLASS_PENDING_MS = 10000; // 積んだ「返す」予約を持ち続ける長さ（窓がまだ無いとき用。古い予約で後から返さない）
+// 出発したので、ホームの砂時計を返す（ホームに戻ったとき・roomHourglassStartPending が見る）
+function roomHourglassQueueFlip() { roomHourglass.pending = true; roomHourglass.at = Date.now(); }
+function roomHourglassStartPending() {
+  if (!roomHourglass.pending || roomHourglass.flipping) return; // 返している間に積まれた分は、返し終わったあと（roomHourglassEndFlip）に始める
+  // 返す相手（遠征）がもう無い、または予約が古い：捨てる
+  if (roomHourglassRemain() === null || Date.now() - roomHourglass.at > ROOM_HOURGLASS_PENDING_MS) { roomHourglass.pending = false; return; }
+  // ホームの窓・砂時計がまだ描かれていない：予約は残し、次の描き直しで始める
+  if (!roomView?.isConnected) return;
+  const node = roomView.querySelector('.room-part[data-part="hourglass"] .hg-glass');
+  if (!node) return;
+  roomHourglass.pending = false;
+  if (prefersReducedMotion()) return; // すぐ新しい量にする（syncRoomHourglass が描く）
+  const H = ROOM_HOURGLASS;
+  const remain = roomHourglassRemain();
+  roomHourglass.flipping = true;
+  roomHourglass.until = performance.now() + H.flipMs + 40;
+  // 回り終えたとき、上に新しい残り（remain）が来るように、返す前は鏡（上＝1−remain）を見せる
+  node.style.transition = "none";
+  node.style.transform = "rotate(0deg)";
+  roomHourglassPaintSand(node.querySelector(".hg-sand"), roomHourglassSandSvg(1 - remain, false));
+  void node.offsetWidth;
+  node.style.transition = `transform ${H.flipMs}ms ease-in-out`;
+  node.style.transform = "rotate(180deg)";
+  clearTimeout(roomHourglass.timer);
+  roomHourglass.timer = setTimeout(roomHourglassEndFlip, H.flipMs + 40);
+}
+// 返し終わり（タイマーから。タブが裏でタイマーが遅れたときは syncRoomHourglass からも呼ぶ）。★ 要素は閉包で持たず、そのときの窓から引き直す
+function roomHourglassEndFlip() {
+  clearTimeout(roomHourglass.timer);
+  if (!roomHourglass.flipping) return;
+  roomHourglass.flipping = false;
+  const node = roomView?.querySelector('.room-part[data-part="hourglass"] .hg-glass');
+  if (node) {
+    node.style.transition = "none";
+    node.style.transform = "";
+    delete node.dataset.hgKey;
+  }
+  if (roomView?.isConnected) syncRoomHourglass(roomView);
+  roomHourglassStartPending(); // 返している間に別の遠征が出ていれば、続けて返す
+}
+// 砂の SVG の中身を入れ替える。★ 落ちる筋（.hg-stream）が前も今もあるときは、筋の要素を残して長さだけ変える（作り直すと、毎秒ごとに破線の動きが最初からになって途切れる）
+function roomHourglassPaintSand(svg, markup) {
+  const t = document.createElement("template");
+  t.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg">${markup}</svg>`;
+  const next = [...t.content.firstChild.childNodes];
+  const newLine = next.find((n) => n.classList?.contains("hg-stream"));
+  const oldLine = svg.querySelector(".hg-stream");
+  if (newLine && oldLine) {
+    oldLine.setAttribute("y2", newLine.getAttribute("y2"));
+    [...svg.childNodes].forEach((n) => { if (n !== oldLine) n.remove(); });
+    oldLine.before(...next.filter((n) => n !== newLine));
+  } else {
+    svg.replaceChildren(...next);
+  }
+}
+// 砂を今の量に合わせる（毎回の描き直しと1分の時計から。量が変わったときだけ SVG を作り直す）
+function syncRoomHourglass(el) {
+  if (roomHourglass.flipping) { // 返っている間は触らない。ただし、タイマーが遅れて（タブが裏など）返し終わりの時刻を過ぎていたら、ここで終わらせる
+    if (performance.now() > roomHourglass.until + 500) roomHourglassEndFlip();
+    return;
+  }
+  const node = el.querySelector('.room-part[data-part="hourglass"] .hg-glass');
+  if (!node) return;
+  const remain = roomHourglassRemain();
+  const key = remain === null ? "idle" : remain.toFixed(3);
+  if (node.dataset.hgKey === key) return;
+  node.dataset.hgKey = key;
+  roomHourglassPaintSand(node.querySelector(".hg-sand"), remain === null ? roomHourglassSandSvg(0, false) : roomHourglassSandSvg(remain, remain > 0));
 }
 // ── ホームのエルシー（2026-12-03・P-030）──────────────────────────────────────────
 //   ★ 出し分けと動き。**数はこの表（ROOM_ELSIE_POSES・ROOM_ELSIE）にまとめた**（あとで変えやすくする）。★ **値は全部仮・作者未確認**（相談チャットの仮決め＋縮尺・道すじは係の仮決め）。
@@ -4010,7 +4183,7 @@ function artPreloadUrls() {
   const portrait = (f) => `${WEB_ASSET_DIR}portrait/${PORTRAIT_FACE_FILES[f]}`;
   const home = (name) => ROOM_ASSET_DIR + name;
   const interviewArt = [portrait("a"), portrait("b"), portrait("c"), `${WEB_ASSET_DIR}icons/recorder-badge.webp`];
-  const homeArt = [...nowLayers.map(home), home("summer-uketsuke.webp"), ...ROOM_PARTS.map((p) => home(p.img)), home(ROOM_ELSIE_POSES.sleep.img)];
+  const homeArt = [...nowLayers.map(home), home("summer-uketsuke.webp"), ...ROOM_PARTS.map((p) => home(p.img)), home(ROOM_HOURGLASS.glassImg), home(ROOM_ELSIE_POSES.sleep.img)];
   // ★ タイトルの次に出る画面の絵を先頭に（P-042 追記2）：保存が無ければ面接（立ち絵 a・b・c とバッジ）、面接を終えていればホーム（今のホームの絵とエルシーの寝姿）。そのあとは P-041 の順
   const head = state.player?.interviewDone ? homeArt : interviewArt;
   const urls = [
@@ -4106,7 +4279,7 @@ function roomLayersHtml() {
   return `
           ${groups}
           <img class="room-uk" src="${ROOM_ASSET_DIR}summer-uketsuke.webp" alt="" draggable="false">
-          <div class="room-parts">${roomElsieSlotHtml("back")}${ROOM_PARTS.map((p0) => { const p = roomPartNow(p0); return `<div class="room-part" data-part="${p.id}" style="left:${p.x}%;top:${p.y}%;width:${p.w}%"><i class="room-shadow" style="--scx:${p.shadow.cx};--sw:${p.shadow.sw};--sar:${p.shadow.ar}"></i><img src="${ROOM_ASSET_DIR}${p.img}" alt="" draggable="false"></div>`; }).join("")}${roomElsieSlotHtml("front")}</div>
+          <div class="room-parts">${roomElsieSlotHtml("back")}${ROOM_PARTS.map((p0) => { const p = roomPartNow(p0); return `<div class="room-part" data-part="${p.id}" style="left:${p.x}%;top:${p.y}%;width:${p.w}%"><i class="room-shadow" style="--scx:${p.shadow.cx};--sw:${p.shadow.sw};--sar:${p.shadow.ar}"></i>${roomPartHtml(p)}</div>`; }).join("")}${roomElsieSlotHtml("front")}</div>
           <div class="room-fx"><div class="room-snowwin"></div></div>`;
 }
 
@@ -4346,6 +4519,7 @@ function syncRoomView() {
   const hour = roomHourNow();
   paintRoomLayers(el, season, hour);
   syncRoomElsie(el);
+  syncRoomHourglass(el);
   const stage = el.querySelector(".room-stage");
   // パーツの置き直し中の印（?dev=1）
   const editing = DEV_MODE && roomState.devEdit;
@@ -4699,6 +4873,7 @@ function resetAppFrameScroll() {
 }
 function setHomeHtml(html) {
   if (!roomView) roomView = buildRoomView();
+  if (route === "home") roomHourglassStartPending(); // 出発したら砂時計が返る（P-053）。窓の中身を描く前に始める
   if (route === "home") roomElsieStartPending(); // 出発・帰還のあとの動き（P-030）。静かな姿を描く前に決めておく。★ 重ね窓が開いているあいだ（P-033）は始めない（窓の下で終わってしまう）。ホームに戻ったとき始まる
   const tpl = document.createElement("template");
   tpl.innerHTML = html;
@@ -7001,6 +7176,7 @@ function startExpedition() {
   saveState();
   // ★ エルシーの動き（P-030）：一行に入っていれば出発前に走る。入れずに出発したときは置いていかれてため息（エルシーがギルドにいるときだけ。roomElsieStartPending が見る）
   roomElsieQueue(expedition.adventurerIds.includes("adv_elsie") ? "depart" : "left");
+  roomHourglassQueueFlip(); // 砂時計が返る（P-053）
   setRoute("home");
 }
 

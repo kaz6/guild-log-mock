@@ -672,12 +672,12 @@ test.describe("ホームのパーツ（P-018）", () => {
     });
   });
 
-  test("パーツの層が出る：寝床とペン。絵は読み込めている。表の位置（真ん中・下端・幅）に置かれ、季節が替わっても同じ絵", async ({ page }) => {
+  test("パーツの層が出る：寝床・ペン・砂時計。絵は読み込めている。表の位置（真ん中・下端・幅）に置かれ、季節が替わっても同じ絵", async ({ page }) => {
     const errors = await freshPage(page);
     await interview(page);
     await devSeason(page, "summer");
     let parts = await partInfo(page);
-    expect(parts.map((p) => p.id)).toEqual(["elsie", "pen"]);
+    expect(parts.map((p) => p.id)).toEqual(["elsie", "pen", "hourglass"]); // P-053：砂時計が加わった
     expect(parts.find((p) => p.id === "elsie").loaded).toEqual([true, 403, 294]); // 表示用の版（P-041。元の絵は 600×437）
     expect(parts.find((p) => p.id === "pen").loaded).toEqual([true, 300, 452]);
     for (const p of parts) {
@@ -706,7 +706,7 @@ test.describe("ホームのパーツ（P-018）", () => {
     await page.waitForTimeout(300);
     await interview(page);
     await expect(page.locator(".room-dev")).toHaveCount(0);
-    await expect(page.locator(".room-part")).toHaveCount(2);
+    await expect(page.locator(".room-part")).toHaveCount(3); // 寝床・ペン・砂時計（P-053）
     expect(errors.filter((e) => !/favicon/.test(e))).toEqual([]);
   });
 
@@ -1018,7 +1018,7 @@ test.describe("?dev=1 のパーツ置き直し（P-019）", () => {
     // ② パーツ以外の所で始める：部屋を見渡す（パーツは動かない）。パーツの無い高さ（窓の上のほう）から始める
     const box = await page.locator(".room-scroll").boundingBox();
     const s1 = await left();
-    await touchDrag(300, box.y + 150, -150);
+    await touchDrag(300, box.y + 30, -150); // ★ P-053：砂時計（窓の高さの約22%から下）が加わったので、窓の一番上のほうから始める（以前は box.y + 150）
     expect(Math.abs((await left()) - s1), "部屋を見渡す").toBeGreaterThan(60);
     expect((await now(page, "elsie")).x).toBe(x1);
     expect(errors.filter((x) => !/favicon/.test(x))).toEqual([]);
@@ -1086,7 +1086,7 @@ test.describe("?dev=1「12通りを見る」（P-022）", () => {
       expect(x.tgs.length, id).toBeGreaterThan(0);
       expect(x.tgs.every((g) => g.st), id + " 絵が付く").toBe(true);
       expect(Number(x.uk), id + " 受付嬢").toBe(1);
-      expect(x.parts, id + " パーツ").toBe(2);
+      expect(x.parts, id + " パーツ").toBe(3); // 寝床・ペン・砂時計（P-053）
       expect(x.objects, id + " 押せる枠は無い").toBe(0);
       expect(Math.abs(x.sw / x.h - 1368 / 677), id + " 縦横比").toBeLessThan(0.01);
     }
