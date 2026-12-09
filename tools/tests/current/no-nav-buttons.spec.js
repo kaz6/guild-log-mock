@@ -2,7 +2,7 @@
 // ★ ここで見るのは「ボタンが無い／題の帯と記録員の印も無い（2026-12-05・P-038 で消した）／部屋の物から全部の画面に行ける／ホームへは × で戻れる」。
 //   画面の中身・文・値は変えていない（見ない）。
 const { test, expect } = require("@playwright/test");
-const { freshPage, interview } = require("../helpers/app");
+const { freshPage, interview, seedFirstReport } = require("../helpers/app");
 
 const overlay = (page) => page.locator("#screenOverlay");
 
@@ -30,6 +30,7 @@ test("部屋の物から、掲示板・名簿・生態目録・報告メモ・�
     state.ecologyRecord = { er_t: { id: "er_t", target: "森喰い兎", name: null, nameDraft: "", nameConfirmedAt: null, area: "", category: "", confirmed: [], guess: "", nextCheck: "", legacy: "" } };
     saveState(); render();
   });
+  await seedFirstReport(page); // 書類は開いた帳面の上＝最初の報告書が届いてから（P-055）
   const open = async (label, step, expected) => {
     await step();
     expect(await page.evaluate(() => route), label).toBe(expected);

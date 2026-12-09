@@ -3649,6 +3649,9 @@ const ROOM_HIT_MARGIN_Y = 3;
 const ROOM_PARTS = [
   { id: "elsie", img: "parts/elsie-bed.webp", iw: 403, ih: 294, x: 73.8, y: 70.1, w: 9.9, shadow: { cx: 0.5, sw: 1.05, ar: 3 } },  // エルシーの寝床（丸いもふもふ）。扉の前の陽だまり
   { id: "pen", img: "parts/pen.webp", iw: 300, ih: 452, x: 73.1, y: 94.5, w: 7, shadow: { cx: 0.3, sw: 0.65, ar: 4 } },         // ガラスのインク壺に長い羽根ペン。手前の机の右
+  // 机の上の本2つ（P-055）。手前の机は空の絵（*-empty）で、物はパーツで置く。影は付けない（元の絵の影は机の帯に残っていない見込み。shadow が無いパーツは影の枠を作らない）。置かれる順は ROOM_DESK_ORDER
+  { id: "book", img: "parts/desk-closed-book.webp", iw: 198, ih: 81, x: 20.18, y: 82.87, w: 14.47 },                           // 閉じた本（＝生態目録）。押せる枠は ROOM_OBJECTS の "book"（パーツの絵の位置から決める）
+  { id: "openbook", img: "parts/desk-open-book.webp", iw: 595, ih: 167, x: 47.70, y: 100.00, w: 43.49 },                       // 開いた帳面（＝書類・書類の山の押せる枠の下の絵）。枠は "papers"・"pile" が今の位置のまま重なる
   { id: "hourglass", img: "parts/hourglass-stand.webp", iw: 326, ih: 489, x: 68.5, y: 45.2, w: 8, shadow: { cx: 0.5, sw: 0.85, ar: 3.5 } } // 砂時計（P-053）。根の台（ガラス無し）。ガラスと砂は ROOM_HOURGLASS・roomPartHtml。受付のカウンターの上（仮・作者未確認）
 ];
 // パーツの絵の枠（押せる枠・絵の上の％）。絵の真ん中・下端を基準に、絵の縦横比から高さを出す
@@ -3656,6 +3659,27 @@ function roomPartBox(id) {
   const p = roomPartNow(ROOM_PARTS.find((q) => q.id === id));
   const h = p.w * (p.ih / p.iw) * (ROOM_IMG_W / ROOM_IMG_H);
   return { x: +(p.x - p.w / 2).toFixed(2), y: +(p.y - h).toFixed(2), w: p.w, h: +h.toFixed(2) };
+}
+// ── 机に物が置かれていく順（2026-12-09・P-055）──────────────────────────────────────
+//   ★ 手前の机は最初は空で、ゲームの進み具合で物が置かれ、できることが増える（プレイヤーに渡す情報の量を調整する。作者）。**順はこの表1か所**。
+//   値は仮・作者未確認（相談チャットの仮決め）。キーは ROOM_PARTS の id。置かれる前は、絵（パーツ）も押せる枠（ROOM_OBJECTS の show）も出さない。ただ出る（演出は作らない）。
+//   ・ペン（システムメニューの入口）：最初から  ・砂時計（P-053）：最初の遠征を送り出したとき（遠征が出ている・または報告書が届いている）
+//   ・開いた帳面（＝書類・書類の山）：最初の報告書が届いたとき  ・閉じた本（＝生態目録）：isEcologyBookShown()（最初の生き物に出会ったとき。EX-163 のまま）
+//   ★ ?dev=1 のパーツの置き直し中（roomState.devEdit）だけは全部出す（まだ置かれていない物も、作者が動かせるように）。
+const ROOM_DESK_ORDER = {
+  pen: () => true,
+  hourglass: () => getExpeditions().length > 0 || state.reports.length > 0,
+  openbook: () => state.reports.length > 0,
+  book: () => isEcologyBookShown()
+};
+function roomDeskShown(id) {
+  if (DEV_MODE && roomState.devEdit) return true;
+  const rule = ROOM_DESK_ORDER[id];
+  return rule ? Boolean(rule()) : true;
+}
+// パーツの絵を今の置かれ方に合わせる（毎回の描き直しと、砂時計を返す直前から）。表に無いパーツは常に出す
+function syncRoomDesk(el) {
+  el.querySelectorAll(".room-part").forEach((n) => { n.hidden = !roomDeskShown(n.dataset.part); });
 }
 // ── ホームの砂時計（2026-12-09・P-053）──────────────────────────────────────────
 //   ★ 台（根の枝の腕つき・ガラス無し）は ROOM_PARTS の "hourglass"。ガラス（上下の蓋・胴の帯・左右の軸つき）は台の上の別の層で、胴の帯の真ん中を軸に回る。
@@ -3812,6 +3836,7 @@ function roomHourglassStartPending() {
   if (roomHourglassRemain() === null || Date.now() - roomHourglass.at > ROOM_HOURGLASS_PENDING_MS) { roomHourglass.pending = false; return; }
   // ホームの窓・砂時計がまだ描かれていない：予約は残し、次の描き直しで始める
   if (!roomView?.isConnected) return;
+  syncRoomDesk(roomView); // 最初の遠征で砂時計が机に置かれる回も、置いた直後から返せるように（隠れた絵の上では動きが始まらない。P-055）
   const node = roomView.querySelector('.room-part[data-part="hourglass"] .hg-glass');
   if (!node) return;
   roomHourglass.pending = false;
@@ -4093,15 +4118,17 @@ const ROOM_OBJECTS = [
   // ── 左 ──
   { id: "backyard", label: "バックヤード", x: 17, y: 20, w: 7, h: 32 }, // 絵の奥の暗いアーチ
   // ★ 本＝生態目録。最初の生き物に出会うまでは枠を付けず触れない（EX-163 段階3。enabled が偽のあいだは act が無い物と同じ扱い）
-  { id: "book", label: "本", x: 14.3, y: 73.4, w: 12, h: 9, act: () => setRoute("ecology"), enabled: () => isEcologyBookShown() }, // 床の閉じた本
+  //   P-055：本は机の上のパーツ（閉じた本）になり、押せる枠はパーツの絵の位置から決める（pen・elsie と同じ）。置かれる前（show が偽）は枠も無い（以前の enabled と同じ条件）
+  { id: "book", label: "本", ...roomPartBox("book"), act: () => setRoute("ecology"), show: () => roomDeskShown("book") }, // 机の上の閉じた本
   { id: "badge", label: "証", x: 2.67, y: 80, w: 6.67, h: 10 },
   // ── 真ん中 ──
   // ★ 本棚＝名簿類（2026-11-24 作者）。開く先は書類の吹き出しの「名簿」と同じ画面（入口が複数でも開く先は同じ）。新しい画面は作らない
   //   絵の奥の右の棚のうち、掲示板の右から受付嬢の左まで（受付嬢と重ならない範囲）
   { id: "shelf", label: "本棚", x: 47.7, y: 25, w: 10.3, h: 18.3, act: () => setRoute("adventurers") },
   { id: "board", label: "掲示板", x: 38.7, y: 27, w: 8.9, h: 13.5, act: () => setRoute("quests") }, // 木の幹に掛かった板
-  { id: "papers", label: "書類", x: 34.33, y: 84, w: 18.33, h: 12, act: () => toggleRoomMenu("papers") },
-  { id: "pile", label: "書類の山", x: 55.33, y: 84, w: 8.67, h: 12, act: () => openReportShelf() },
+  // P-055：書類・書類の山は開いた帳面（パーツ "openbook"）の上にある。最初の報告書が届くまでは帳面ごと無い（枠の位置は変えていない）
+  { id: "papers", label: "書類", x: 34.33, y: 84, w: 18.33, h: 12, act: () => toggleRoomMenu("papers"), show: () => roomDeskShown("openbook") },
+  { id: "pile", label: "書類の山", x: 55.33, y: 84, w: 8.67, h: 12, act: () => openReportShelf(), show: () => roomDeskShown("openbook") },
   // ── 右 ──
   { id: "counter", label: "カウンター", x: 51.4, y: 43.3, w: 21.9, h: 12.1 }, // 絵の長いカウンター（天板から下。受付嬢の下から）
   { id: "receptionist", label: "受付嬢", x: 58, y: 34.3, w: 7, h: 9, act: () => tapReceptionist() }, // 絵の受付嬢（P-046：頭と肩の範囲。見える絵より少し大きめ。下端はカウンターの天板＝43.3%。今の値＝x 58, y 29.5, w 7.5, h 13.8）
@@ -4221,9 +4248,10 @@ function roomWeights(season, hour) {
 }
 // 季節と時間帯（morning／noon／evening）の層の絵の名前。dp＝null は木漏れ日の層が無い（冬）。★ paintRoomLayers と先読み（artPreloadUrls）が同じこの関数を通る（P-041）
 function roomLayerFiles(season, t) {
-  if (season === "winter") return { st: "winter-orig.webp", dp: null };
+  // ★ P-055：手前の机を空にした版（*-empty）。元の絵（*-static・winter-orig）はそのまま残してある＝ここの名前を戻せば机に本が描かれた絵に戻る
+  if (season === "winter") return { st: "winter-orig-empty.webp", dp: null };
   const key = season === "summer" && t !== "noon" ? `summer-${t}` : season;
-  return { st: `${key}-static.webp`, dp: `${key}-dapple.webp` };
+  return { st: `${key}-static-empty.webp`, dp: `${key}-dapple.webp` };
 }
 
 // ── 絵の先読み（2026-12-07・P-041）────────────────────────────────────────────
@@ -4337,7 +4365,7 @@ function roomLayersHtml() {
   return `
           ${groups}
           <img class="room-uk" src="${ROOM_ASSET_DIR}summer-uketsuke.webp" alt="" draggable="false">
-          <div class="room-parts">${roomElsieSlotHtml("back")}${ROOM_PARTS.map((p0) => { const p = roomPartNow(p0); return `<div class="room-part" data-part="${p.id}" style="left:${p.x}%;top:${p.y}%;width:${p.w}%"><i class="room-shadow" style="--scx:${p.shadow.cx};--sw:${p.shadow.sw};--sar:${p.shadow.ar}"></i>${roomPartHtml(p)}</div>`; }).join("")}${roomElsieSlotHtml("front")}</div>
+          <div class="room-parts">${roomElsieSlotHtml("back")}${ROOM_PARTS.map((p0) => { const p = roomPartNow(p0); return `<div class="room-part" data-part="${p.id}" style="left:${p.x}%;top:${p.y}%;width:${p.w}%">${p.shadow ? `<i class="room-shadow" style="--scx:${p.shadow.cx};--sw:${p.shadow.sw};--sar:${p.shadow.ar}"></i>` : ""}${roomPartHtml(p)}</div>`; }).join("")}${roomElsieSlotHtml("front")}</div>
           <div class="room-fx"><div class="room-snowwin"></div></div>`;
 }
 
@@ -4576,6 +4604,7 @@ function syncRoomView() {
   const season = roomSeasonNow();
   const hour = roomHourNow();
   paintRoomLayers(el, season, hour);
+  syncRoomDesk(el);
   syncRoomElsie(el);
   syncRoomHourglass(el);
   const stage = el.querySelector(".room-stage");

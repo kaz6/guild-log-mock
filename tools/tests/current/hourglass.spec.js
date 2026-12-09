@@ -2,7 +2,7 @@
 //   遠征の残りを砂で見せる（いちばん早く帰る遠征。体験版の倍率を含む）。出発するとガラスが返る。★ 位置・大きさ・速さ・返す時間は仮・作者未確認。
 //   ここで見るのは「出る・量が合う・返る・動かせる・タイトルに出ない」。見た目（砂の色・隙間）は写真で見る。
 const { test, expect } = require("@playwright/test");
-const { PLAIN_URL, freshPage, interview, departQuest } = require("../helpers/app");
+const { PLAIN_URL, freshPage, interview, departQuest, seedFirstReport } = require("../helpers/app");
 
 const PART = '.room-part[data-part="hourglass"]';
 // 砂の量（上の砂・下の砂の面積の、満杯に対する割合）を DOM の SVG から数える（上は直線だけの多角形＝正確。下は山の曲線を端点でなぞるので近似）
@@ -135,10 +135,13 @@ test.describe("ホームの砂時計（P-053）", () => {
   test("出発するとガラスが返る（180度・約1.2秒）。台は動かない。回り終えたら新しい残りで落ちはじめる", async ({ page }) => {
     const errors = await freshPage(page);
     await interview(page);
-    const before = await page.evaluate((sel) => { const r = document.querySelector(`${sel} img`).getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map((v) => Math.round(v)); }, PART);
+    // ★ P-055：最初の遠征を送り出すまで砂時計は机に置かれていない（隠れている）。置かれた直後から返す＝最初の遠征の出発でも返る
+    expect(await page.evaluate((sel) => document.querySelector(sel).hidden, PART), "出発の前は置かれていない").toBe(true);
     await departQuest(page, "ギルドの掃除", "等倍");
     // 返っている最中
     await page.waitForFunction(() => roomHourglass.flipping, undefined, { timeout: 5000 });
+    expect(await page.evaluate((sel) => document.querySelector(sel).hidden, PART), "置かれた直後から返している").toBe(false);
+    const before = await page.evaluate((sel) => { const r = document.querySelector(`${sel} img`).getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map((v) => Math.round(v)); }, PART);
     const mid = await page.evaluate((sel) => { const g = document.querySelector(`${sel} .hg-glass`); return { t: g.style.transform, tr: g.style.transition }; }, PART);
     expect(mid.t).toBe("rotate(180deg)");
     expect(mid.tr).toContain("1200ms");
@@ -148,6 +151,8 @@ test.describe("ホームの砂時計（P-053）", () => {
     await page.waitForFunction(() => !roomHourglass.flipping, undefined, { timeout: 5000 });
     const done = await page.evaluate((sel) => document.querySelector(`${sel} .hg-glass`).style.transform, PART);
     expect(done).toBe("");
+    const standAfter = await page.evaluate((sel) => { const r = document.querySelector(`${sel} img`).getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map((v) => Math.round(v)); }, PART);
+    expect(standAfter, "返し終わっても台は動かない").toEqual(before);
     await page.waitForFunction((sel) => !!document.querySelector(`${sel} .hg-sand .hg-up`), PART, { timeout: 5000 });
     const f = await sandFractions(page);
     expect(f.up, "出発したばかり＝ほぼ全部上").toBeGreaterThan(0.9);
@@ -219,6 +224,7 @@ test.describe("ホームの砂時計（P-053）", () => {
   test("?dev=1 のパーツの道具で動かせる：台ごと動き、ガラスは台に対して同じ位置のまま", async ({ page }) => {
     const errors = await freshPage(page);
     await interview(page);
+    await seedFirstReport(page); // 砂時計は最初の遠征を送り出すか報告書が届くまで机に置かれない（P-055。隠れた絵は測れない）
     const rel = () => page.evaluate((sel) => {
       const s = document.querySelector(`${sel} img`).getBoundingClientRect();
       const g = document.querySelector(`${sel} .hg-glass img`).getBoundingClientRect();
@@ -241,6 +247,7 @@ test.describe("ホームの砂時計（P-053）", () => {
   test("ガラスは台の腕の間に収まる：ガラスの軸の真ん中が、台の受け金具の高さの真ん中に来る", async ({ page }) => {
     const errors = await freshPage(page);
     await interview(page);
+    await seedFirstReport(page); // 砂時計は最初の遠征を送り出すか報告書が届くまで机に置かれない（P-055。隠れた絵は測れない）
     const r = await page.evaluate((sel) => {
       const s = document.querySelector(`${sel} img`).getBoundingClientRect();
       const g = document.querySelector(`${sel} .hg-glass img`).getBoundingClientRect();

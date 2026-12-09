@@ -1,7 +1,7 @@
 // 重ね窓（2026-12-03・P-033）。ホーム以外の画面は、部屋の絵の上に重ねる窓で開く。閉じると部屋に戻る。
 // ★ 窓の大きさ・色・出方は仮＝作者未確認。ここで見るのは「開く／閉じる／部屋が残る」（2026-12-05・P-038：帯を消したので、帯を隠さない検査は要らなくなった）。画面の中身は見ない（変えていない）。
 const { test, expect } = require("@playwright/test");
-const { freshPage, interview, seedClearedQuests } = require("../helpers/app");
+const { freshPage, interview, seedClearedQuests, seedFirstReport } = require("../helpers/app");
 
 const overlay = (page) => page.locator("#screenOverlay");
 
@@ -48,6 +48,7 @@ test.describe("重ね窓（P-033）", () => {
     expect(await page.evaluate(() => route)).toBe("observations");
     await expect(overlay(page)).toBeVisible();
     await page.locator("#screenClose").click();
+    await seedFirstReport(page); // 書類は開いた帳面の上＝最初の報告書が届いてから（P-055）
     await page.locator('[data-room-object="papers"]').click({ force: true });
     await page.locator(".room-bubble-item", { hasText: "帳簿" }).click();
     expect(await page.evaluate(() => route)).toBe("ledger");
@@ -240,7 +241,9 @@ test.describe("重ね窓（P-033）", () => {
     await interview(page);
     // 何も届いていないとき（文は欄のときのまま）
     await expect(page.locator("#reportShelf"), "ホームの下に報告書棚の欄が残っている").toHaveCount(0);
-    await page.locator('[data-room-object="pile"]').click({ force: true });
+    // ★ P-055：書類の山は最初の報告書が届くまで置かれていない（枠が無い）。何も届いていない窓の中身は route で直に開いて確かめる
+    await expect(page.locator('[data-room-object="pile"]'), "報告書が届く前は書類の山の枠が無い").toHaveCount(0);
+    await page.evaluate(() => setRoute("reports"));
     expect(await page.evaluate(() => route)).toBe("reports");
     await expect(overlay(page)).toBeVisible();
     await expect(page.locator("#screenBody #reportShelf")).toContainText("報告書棚");
@@ -274,6 +277,7 @@ test.describe("重ね窓（P-033）", () => {
     const errors = await freshPage(page);
     await interview(page);
     await page.evaluate(() => { state.moneyLedger = [{ amount: -30, label: "酒樽の代金" }]; saveState(); render(); });
+    await seedFirstReport(page); // 書類は開いた帳面の上＝最初の報告書が届いてから（P-055）
     await expect(page.locator("#app .wallet-card")).toHaveCount(0);
     await expect(page.locator("#app [data-money]")).toHaveCount(0);
     await expect(page.locator("#app .wallet-stock")).toHaveCount(0);

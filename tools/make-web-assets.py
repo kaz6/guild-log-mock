@@ -60,6 +60,13 @@ TARGETS = [
     ("home/summer-evening-static.jpg", None, 85),
     ("home/autumn-static.jpg", None, 85),
     ("home/winter-orig.jpg", None, 85),
+    # 手前の机を空にした版（P-055。tools/make-empty-desk.py の出力）。ホームとタイトルの背景はこちらを読む
+    ("home/spring-static-empty.jpg", None, 85),
+    ("home/summer-static-empty.jpg", None, 85),
+    ("home/summer-morning-static-empty.jpg", None, 85),
+    ("home/summer-evening-static-empty.jpg", None, 85),
+    ("home/autumn-static-empty.jpg", None, 85),
+    ("home/winter-orig-empty.jpg", None, 85),
     ("home/spring-dapple.jpg", None, 92),
     ("home/summer-dapple.jpg", None, 92),
     ("home/summer-morning-dapple.jpg", None, 92),
@@ -70,6 +77,9 @@ TARGETS = [
     # 部屋のパーツ（app.js の ROOM_PARTS の w）
     ("home/parts/elsie-bed.png", room_w(9.9), 88),
     ("home/parts/pen.png", room_w(7), 88),
+    # 机の上の本2つ（P-055）。閉じた本は ROOM_PARTS の w（14.47%）・開いた帳面は 43.49%。元が小さいので縮めない
+    ("home/parts/desk-closed-book.png", room_w(14.47), 88),
+    ("home/parts/desk-open-book.png", room_w(43.49), 88),
     # 砂時計（P-053）。台は ROOM_PARTS の w（8%）。ガラスは台の幅の約56%で置くので、余裕を見て60%の幅（部屋の幅の 4.8%）
     ("home/parts/hourglass-stand.png", room_w(8), 88),
     ("home/parts/hourglass-glass.png", room_w(8 * 0.6), 88),

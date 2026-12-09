@@ -77,7 +77,7 @@ test.describe("表示用の絵と先読み（P-041）", () => {
       }
       return out;
     });
-    expect(rows.length).toBe(11); // 部屋のパーツ3（寝床・ペン・砂時計の台）＋砂時計のガラス1＋エルシー7
+    expect(rows.length).toBe(13); // 部屋のパーツ5（寝床・ペン・本2つ（P-055）・砂時計の台）＋砂時計のガラス1＋エルシー7
     for (const r of rows) {
       expect([r.iw, r.ih], `${r.id}：表の iw・ih と WebP の寸法`).toEqual([r.nw, r.nh]);
       const o = originalSize("home/" + r.img.replace(/\.webp$/, ""));
@@ -136,10 +136,10 @@ test.describe("表示用の絵と先読み（P-041）", () => {
     expect(r.imgs.every((i) => i.ok), "読み込めなかった絵が無い").toBe(true);
     const names = r.urls.map((u) => u.replace(/^assets\/web\//, ""));
     for (const need of ["portrait/uketsuke-interview-a.webp", "portrait/uketsuke-interview-c.webp", "icons/recorder-badge.webp", "home/summer-uketsuke.webp",
-      "home/parts/elsie-bed.webp", "home/parts/pen.webp", "home/parts/hourglass-stand.webp", "home/parts/hourglass-glass.webp", "home/elsie/sleep.webp", "home/elsie/run-a.webp", "home/elsie/greet.webp", "home/elsie/sit.webp"]) {
+      "home/parts/elsie-bed.webp", "home/parts/pen.webp", "home/parts/desk-closed-book.webp", "home/parts/desk-open-book.webp", "home/parts/hourglass-stand.webp", "home/parts/hourglass-glass.webp", "home/elsie/sleep.webp", "home/elsie/run-a.webp", "home/elsie/greet.webp", "home/elsie/sit.webp"]) {
       expect(names, need).toContain(need);
     }
-    expect(names.filter((n) => /-static\.webp$|winter-orig\.webp$/.test(n)).length, "背景は4季節ぶん（夏は朝・昼・夕の3枚）＝6枚").toBe(6);
+    expect(names.filter((n) => /-static-empty\.webp$|winter-orig-empty\.webp$/.test(n)).length, "背景は4季節ぶん（夏は朝・昼・夕の3枚）＝6枚").toBe(6);
     expect(names.filter((n) => /-dapple\.webp$/.test(n)).length, "木漏れ日の層は冬を除く5枚").toBe(5);
     expect(names.some((n) => n.includes("chibi")), "置き場所の無いデフォルメは先読みしない").toBe(false);
     // すぐ要る絵（面接の立ち絵 a・b・c とバッジ）が先頭
