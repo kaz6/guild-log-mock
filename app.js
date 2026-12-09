@@ -13574,7 +13574,8 @@ let restLastEnded = null;
 setInterval(() => {
   if (!state.rest) { restLastEnded = null; return; }
   const ended = Date.now() >= restEndMs();
-  if (restLastEnded !== null && ended !== restLastEnded) { restLastEnded = ended; render(); return; }
+  // ★ 描き直すのはホームと受付嬢の窓のときだけ（吹き出しと窓の一言はそこでしか見えない）。ほかの画面（名簿の打ちかけのあだ名・メモなど）を毎秒の再描画で消さない。戻ったとき setRoute("home") の描き直しが拾う
+  if (restLastEnded !== null && ended !== restLastEnded) { restLastEnded = ended; if (route === "home" || route === "notices") render(); return; }
   restLastEnded = ended;
   if (!ended && roomView?.isConnected) syncRoomHourglass(roomView);
 }, 1000);
