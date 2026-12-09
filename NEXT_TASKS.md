@@ -1582,3 +1582,5 @@ Obsidian移行・Codexレビュー体制の検証が落ち着いたら着手す�
 > 完了（2026-12-09・P-051）：✅CLAUDE.md の PR の決まりに、pr-review の「直すべき」を自分の判断で誤読とみなしてマージしない（直すか【質問】で止まる）／マージ前に最後の変更のあとで current 全件を回す、を足した。
 > 完了（2026-12-09・P-047）：✅Service Worker の版の上げ忘れを試験で見張る（`assets/web/` の指紋を `sw.js` の `ASSET_FINGERPRINT` に持たせ、`tools/sw-fingerprint.js` が数える・`--write` で書き直す）／`scripts/make-trial.js` で作り直した trial/ のコピーは Service Worker を登録しない（`registerServiceWorker` が `IS_TRIAL_COPY` で何もしない）。
 > 次にやった方がよさそうなこと：指紋は SW_VERSION を上げたかまでは見ない（指紋を直して版を上げ忘れる穴）。`--write` が版も上げる形にするかは作者の判断。
+> 完了（2026-12-09・P-052）：✅タイトルの背景の部屋を、左端から右へ・端で折り返して左右に往復させた（片道40秒・transform のみ。はみ出さない画面と動きを減らす設定では動かさない）。
+> 保留：往復の速さ・端での折り返しはスマホで作者が見て決める（`style.css` の `--title-pan-duration`）。
