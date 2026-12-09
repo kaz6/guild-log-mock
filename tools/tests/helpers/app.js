@@ -195,4 +195,4 @@ async function openNotice(page, id) {
   await page.waitForFunction(() => route === "notices" && !!document.querySelector("#screenBody .card"), undefined, { timeout: 15_000, polling: 50 });
 }
 
-module.exports = { seedFirstReport, seedFirstCreature, openNotice, REPO, URL, PLAIN_URL, skipTitle, freshPage, interview, boardTitles, seedClearedQuests, departQuest, waitForReturn };
+module.exports = { appReady, seedFirstReport, seedFirstCreature, openNotice, REPO, URL, PLAIN_URL, skipTitle, freshPage, interview, boardTitles, seedClearedQuests, departQuest, waitForReturn };
