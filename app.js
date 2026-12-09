@@ -3744,19 +3744,24 @@ function roomHourglassRemain(now = Date.now()) {
   if (!best) return null;
   return Math.min(1, Math.max(0, (best.end - now) / Math.max(1, best.dur)));
 }
-const roomHourglass = { pending: false, flipping: false, timer: 0 };
+const roomHourglass = { pending: false, at: 0, flipping: false, timer: 0, until: 0 };
+const ROOM_HOURGLASS_PENDING_MS = 10000; // 積んだ「返す」予約を持ち続ける長さ（窓がまだ無いとき用。古い予約で後から返さない）
 // 出発したので、ホームの砂時計を返す（ホームに戻ったとき・roomHourglassStartPending が見る）
-function roomHourglassQueueFlip() { roomHourglass.pending = true; }
+function roomHourglassQueueFlip() { roomHourglass.pending = true; roomHourglass.at = Date.now(); }
 function roomHourglassStartPending() {
-  if (!roomHourglass.pending || roomHourglass.flipping) return;
-  roomHourglass.pending = false;
-  if (!roomView?.isConnected) return; // ホームの窓が出ていない（タイトルなど）：回さない
+  if (!roomHourglass.pending || roomHourglass.flipping) return; // 返している間に積まれた分は、返し終わったあと（roomHourglassEndFlip）に始める
+  // 返す相手（遠征）がもう無い、または予約が古い：捨てる
+  if (roomHourglassRemain() === null || Date.now() - roomHourglass.at > ROOM_HOURGLASS_PENDING_MS) { roomHourglass.pending = false; return; }
+  // ホームの窓・砂時計がまだ描かれていない：予約は残し、次の描き直しで始める
+  if (!roomView?.isConnected) return;
   const node = roomView.querySelector('.room-part[data-part="hourglass"] .hg-glass');
-  const remain = roomHourglassRemain();
-  if (!node || remain === null) return;
+  if (!node) return;
+  roomHourglass.pending = false;
   if (prefersReducedMotion()) return; // すぐ新しい量にする（syncRoomHourglass が描く）
   const H = ROOM_HOURGLASS;
+  const remain = roomHourglassRemain();
   roomHourglass.flipping = true;
+  roomHourglass.until = performance.now() + H.flipMs + 40;
   // 回り終えたとき、上に新しい残り（remain）が来るように、返す前は鏡（上＝1−remain）を見せる
   node.style.transition = "none";
   node.style.transform = "rotate(0deg)";
@@ -3765,13 +3770,21 @@ function roomHourglassStartPending() {
   node.style.transition = `transform ${H.flipMs}ms ease-in-out`;
   node.style.transform = "rotate(180deg)";
   clearTimeout(roomHourglass.timer);
-  roomHourglass.timer = setTimeout(() => {
+  roomHourglass.timer = setTimeout(roomHourglassEndFlip, H.flipMs + 40);
+}
+// 返し終わり（タイマーから。タブが裏でタイマーが遅れたときは syncRoomHourglass からも呼ぶ）。★ 要素は閉包で持たず、そのときの窓から引き直す
+function roomHourglassEndFlip() {
+  clearTimeout(roomHourglass.timer);
+  if (!roomHourglass.flipping) return;
+  roomHourglass.flipping = false;
+  const node = roomView?.querySelector('.room-part[data-part="hourglass"] .hg-glass');
+  if (node) {
     node.style.transition = "none";
     node.style.transform = "";
-    roomHourglass.flipping = false;
     delete node.dataset.hgKey;
-    if (roomView?.isConnected) syncRoomHourglass(roomView);
-  }, H.flipMs + 40);
+  }
+  if (roomView?.isConnected) syncRoomHourglass(roomView);
+  roomHourglassStartPending(); // 返している間に別の遠征が出ていれば、続けて返す
 }
 // 砂の SVG の中身を入れ替える。★ 落ちる筋（.hg-stream）が前も今もあるときは、筋の要素を残して長さだけ変える（作り直すと、毎秒ごとに破線の動きが最初からになって途切れる）
 function roomHourglassPaintSand(svg, markup) {
@@ -3790,7 +3803,10 @@ function roomHourglassPaintSand(svg, markup) {
 }
 // 砂を今の量に合わせる（毎回の描き直しと1分の時計から。量が変わったときだけ SVG を作り直す）
 function syncRoomHourglass(el) {
-  if (roomHourglass.flipping) return; // 返っている間は触らない
+  if (roomHourglass.flipping) { // 返っている間は触らない。ただし、タイマーが遅れて（タブが裏など）返し終わりの時刻を過ぎていたら、ここで終わらせる
+    if (performance.now() > roomHourglass.until + 500) roomHourglassEndFlip();
+    return;
+  }
   const node = el.querySelector('.room-part[data-part="hourglass"] .hg-glass');
   if (!node) return;
   const remain = roomHourglassRemain();

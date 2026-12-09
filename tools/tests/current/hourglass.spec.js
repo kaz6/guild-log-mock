@@ -155,6 +155,37 @@ test.describe("ホームの砂時計（P-053）", () => {
     expect(errors.filter((e) => !/favicon/.test(e))).toEqual([]);
   });
 
+  test("返す予約：遠征がもう無ければ捨てる／窓が無いあいだは残す／返している間に積まれた分は返し終わりに続けて返す／タイマーが遅れても返し終わりの時刻を過ぎれば終わらせる", async ({ page }) => {
+    const errors = await freshPage(page);
+    await interview(page);
+    // ① 遠征が無い：予約は捨てる（返さない）
+    await page.evaluate(() => { roomHourglassQueueFlip(); roomHourglassStartPending(); });
+    expect(await page.evaluate(() => [roomHourglass.pending, roomHourglass.flipping])).toEqual([false, false]);
+    // ② 遠征があり、窓が無い（接続されていない）：予約は残る。窓が戻れば始まる
+    await departQuest(page, "ギルドの掃除", "等倍");
+    await page.waitForFunction(() => !roomHourglass.flipping, undefined, { timeout: 5000 });
+    const kept = await page.evaluate(() => {
+      const saved = roomView; roomView = null;
+      roomHourglassQueueFlip(); roomHourglassStartPending();
+      const a = [roomHourglass.pending, roomHourglass.flipping];
+      roomView = saved;
+      return a;
+    });
+    expect(kept, "窓が無いあいだは予約が残り、返してもいない").toEqual([true, false]);
+    await page.evaluate(() => roomHourglassStartPending());
+    expect(await page.evaluate(() => [roomHourglass.pending, roomHourglass.flipping])).toEqual([false, true]);
+    // ③ 返している間に積む：返し終わりに続けて返す（予約は残り、終わった直後にまた返し始める）
+    await page.evaluate(() => roomHourglassQueueFlip());
+    expect(await page.evaluate(() => roomHourglass.pending)).toBe(true);
+    await page.waitForFunction(() => roomHourglass.flipping === false || roomHourglass.pending === false, undefined, { timeout: 5000 });
+    await page.waitForFunction(() => roomHourglass.pending === false && roomHourglass.flipping, undefined, { timeout: 5000 }); // 続けて返し始めた
+    // ④ タイマーが遅れた（裏のタブ）：返し終わりの時刻を過ぎていれば、砂の同期が終わらせる
+    await page.evaluate(() => { clearTimeout(roomHourglass.timer); roomHourglass.until = performance.now() - 1000; syncRoomHourglass(roomView); });
+    const end = await page.evaluate((sel) => ({ flipping: roomHourglass.flipping, t: document.querySelector(`${sel} .hg-glass`).style.transform }), PART);
+    expect(end).toEqual({ flipping: false, t: "" });
+    expect(errors.filter((e) => !/favicon/.test(e))).toEqual([]);
+  });
+
   test("返る直前の砂は、回り終えた姿の鏡（上下を入れ替えたもの）。遠征が無かったなら＝下に全部、が回って上に全部になる", async ({ page }) => {
     const errors = await freshPage(page);
     await interview(page);
