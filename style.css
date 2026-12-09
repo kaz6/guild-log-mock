@@ -1703,7 +1703,13 @@ body.screen-open { overflow: hidden; }
 /* ── タイトル画面（2026-12-07・P-042）。★ 帯の色・濃さ・位置・文字の大きさはすべて仮＝作者未確認 ── */
 .title-screen { position: fixed; z-index: 50; inset: 0; background: var(--bg); overflow: hidden; }
 .title-screen[hidden] { display: none; }
-.title-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; user-select: none; }
+/* 背景の往復（P-052。★ 速さ・形は仮）。大きさと --title-pan（はみ出す分）は app.js の layoutTitleBg が置く。片道の秒数は --title-pan-duration の1か所 */
+.title-screen { --title-pan-duration: 40s; }
+.title-bg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; max-width: none; object-fit: cover; user-select: none; will-change: transform; }
+@media (prefers-reduced-motion: no-preference) {
+  .title-bg.title-bg-pan { animation: title-pan var(--title-pan-duration) ease-in-out infinite alternate; }
+  @keyframes title-pan { from { transform: translateX(0); } to { transform: translateX(calc(var(--title-pan) * -1)); } }
+}
 .title-band {
   position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%);
   padding: 28px 24px 30px; display: flex; flex-direction: column; align-items: center; gap: 22px;
