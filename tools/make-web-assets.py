@@ -70,6 +70,9 @@ TARGETS = [
     # 部屋のパーツ（app.js の ROOM_PARTS の w）
     ("home/parts/elsie-bed.png", room_w(9.9), 88),
     ("home/parts/pen.png", room_w(7), 88),
+    # 砂時計（P-053）。台は ROOM_PARTS の w（8%）。ガラスは台の幅の約55%で置くので、その幅（部屋の幅の 4.4%）
+    ("home/parts/hourglass-stand.png", room_w(8), 88),
+    ("home/parts/hourglass-glass.png", room_w(8 * 0.55), 88),
     # ホームのエルシー（app.js の ROOM_ELSIE_POSES の w）
     ("home/elsie/run-a.png", room_w(8.3), 88),
     ("home/elsie/run-b.png", room_w(5.1), 88),

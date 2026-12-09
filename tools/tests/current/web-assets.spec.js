@@ -66,7 +66,8 @@ test.describe("表示用の絵と先読み（P-041）", () => {
     await freshPage(page);
     const rows = await page.evaluate(async () => {
       const entries = [...ROOM_PARTS.map((p) => ({ id: `parts/${p.id}`, img: p.img, iw: p.iw, ih: p.ih })),
-        ...Object.entries(ROOM_ELSIE_POSES).map(([k, p]) => ({ id: `elsie/${k}`, img: p.img, iw: p.iw, ih: p.ih }))];
+        ...Object.entries(ROOM_ELSIE_POSES).map(([k, p]) => ({ id: `elsie/${k}`, img: p.img, iw: p.iw, ih: p.ih })),
+        { id: "parts/hourglass-glass", img: ROOM_HOURGLASS.glassImg, iw: ROOM_HOURGLASS.glassIw, ih: ROOM_HOURGLASS.glassIh }]; // 砂時計のガラス（P-053）
       const out = [];
       for (const e of entries) {
         const im = new Image();
@@ -76,7 +77,7 @@ test.describe("表示用の絵と先読み（P-041）", () => {
       }
       return out;
     });
-    expect(rows.length).toBe(9);
+    expect(rows.length).toBe(11); // 部屋のパーツ3（寝床・ペン・砂時計の台）＋砂時計のガラス1＋エルシー7
     for (const r of rows) {
       expect([r.iw, r.ih], `${r.id}：表の iw・ih と WebP の寸法`).toEqual([r.nw, r.nh]);
       const o = originalSize("home/" + r.img.replace(/\.webp$/, ""));
@@ -135,7 +136,7 @@ test.describe("表示用の絵と先読み（P-041）", () => {
     expect(r.imgs.every((i) => i.ok), "読み込めなかった絵が無い").toBe(true);
     const names = r.urls.map((u) => u.replace(/^assets\/web\//, ""));
     for (const need of ["portrait/uketsuke-interview-a.webp", "portrait/uketsuke-interview-c.webp", "icons/recorder-badge.webp", "home/summer-uketsuke.webp",
-      "home/parts/elsie-bed.webp", "home/parts/pen.webp", "home/elsie/sleep.webp", "home/elsie/run-a.webp", "home/elsie/greet.webp", "home/elsie/sit.webp"]) {
+      "home/parts/elsie-bed.webp", "home/parts/pen.webp", "home/parts/hourglass-stand.webp", "home/parts/hourglass-glass.webp", "home/elsie/sleep.webp", "home/elsie/run-a.webp", "home/elsie/greet.webp", "home/elsie/sit.webp"]) {
       expect(names, need).toContain(need);
     }
     expect(names.filter((n) => /-static\.webp$|winter-orig\.webp$/.test(n)).length, "背景は4季節ぶん（夏は朝・昼・夕の3枚）＝6枚").toBe(6);

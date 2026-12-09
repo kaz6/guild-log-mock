@@ -672,12 +672,12 @@ test.describe("ホームのパーツ（P-018）", () => {
     });
   });
 
-  test("パーツの層が出る：寝床とペン。絵は読み込めている。表の位置（真ん中・下端・幅）に置かれ、季節が替わっても同じ絵", async ({ page }) => {
+  test("パーツの層が出る：寝床・ペン・砂時計。絵は読み込めている。表の位置（真ん中・下端・幅）に置かれ、季節が替わっても同じ絵", async ({ page }) => {
     const errors = await freshPage(page);
     await interview(page);
     await devSeason(page, "summer");
     let parts = await partInfo(page);
-    expect(parts.map((p) => p.id)).toEqual(["elsie", "pen"]);
+    expect(parts.map((p) => p.id)).toEqual(["elsie", "pen", "hourglass"]); // P-053：砂時計が加わった
     expect(parts.find((p) => p.id === "elsie").loaded).toEqual([true, 403, 294]); // 表示用の版（P-041。元の絵は 600×437）
     expect(parts.find((p) => p.id === "pen").loaded).toEqual([true, 300, 452]);
     for (const p of parts) {
@@ -706,7 +706,7 @@ test.describe("ホームのパーツ（P-018）", () => {
     await page.waitForTimeout(300);
     await interview(page);
     await expect(page.locator(".room-dev")).toHaveCount(0);
-    await expect(page.locator(".room-part")).toHaveCount(2);
+    await expect(page.locator(".room-part")).toHaveCount(3); // 寝床・ペン・砂時計（P-053）
     expect(errors.filter((e) => !/favicon/.test(e))).toEqual([]);
   });
 
