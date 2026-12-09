@@ -2,6 +2,22 @@
 const { test, expect } = require("@playwright/test");
 const { PLAIN_URL, freshPage, interview, seedClearedQuests, departQuest } = require("../helpers/app");
 
+// ★ 手前の机は最初は空（P-055）。開いた帳面（＝書類・書類の山）は最初の報告書が届いてから、閉じた本（＝生態目録）は最初の生き物に出会ってから、砂時計は最初の遠征を出してから置かれる。
+//   書類・書類の山・本を押す試験は、先に置く（本物の報告書・生態目録の枠を積む）。
+async function seedFirstReport(page) {
+  await page.evaluate(() => {
+    const r = generateReport({ questId: "quest_tavern_errand", adventurerIds: ["adv_mina"], adventurerItemIds: {}, seed: 1, departTimeOfDay: "昼", departWeather: "晴れ", startTime: 0, durationMs: 1 });
+    r.id = "report_room_seed"; r.opened = true;
+    state.reports.unshift(r); saveState(); render();
+  });
+}
+async function seedFirstCreature(page) {
+  await page.evaluate(() => {
+    state.ecologyRecord = { er_t: { id: "er_t", target: "森喰い兎", name: null, nameDraft: "", nameConfirmedAt: null, area: "", category: "", confirmed: [], guess: "", nextCheck: "", legacy: "" } };
+    saveState(); render();
+  });
+}
+
 
 test.describe("ホームの窓（EX-161）", () => {
   test("◀▶ と3枚の作りは無い。窓の中は横長の1枚で、1秒ごとの再描画のあとも物は残る（2026-11-25 作者・P-015）", async ({ page }) => {
@@ -30,6 +46,9 @@ test.describe("ホームの窓（EX-161）", () => {
     await page.locator('[data-room-object="book"]').click({ force: true });
     expect(await page.evaluate(() => route)).toBe("ecology");
     await page.evaluate(() => { setRoute("home"); });
+    // ★ 書類の山は開いた帳面の上＝最初の報告書が届くまで枠も無い（P-055）
+    expect(await page.locator('[data-room-object="pile"]').count(), "報告書が届く前の書類の山は枠も無い").toBe(0);
+    await seedFirstReport(page);
     await page.locator('[data-room-object="pile"]').click({ force: true });
     // 書類の山を押すと、報告書の一覧が重ね窓で開く（P-049。ホームの下の欄は無くなった）
     expect(await page.evaluate(() => route)).toBe("reports");
@@ -51,6 +70,7 @@ test.describe("ホームの窓（EX-161）", () => {
     const viaShelf = await page.evaluate(() => ({ route, screen: document.getElementById("screenBody").innerText.slice(0, 60), overlay: document.body.classList.contains("screen-open") }));
     expect(viaShelf.route).toBe("adventurers");
     await page.evaluate(() => setRoute("home"));
+    await seedFirstReport(page); // 書類は開いた帳面の上（最初の報告書が届いてから。P-055）
     await page.locator('[data-room-object="papers"]').click({ force: true });
     await page.locator(".room-bubble-item", { hasText: "名簿" }).click();
     const viaPapers = await page.evaluate(() => ({ route, screen: document.getElementById("screenBody").innerText.slice(0, 60), overlay: document.body.classList.contains("screen-open") }));
@@ -85,6 +105,7 @@ test.describe("吹き出しの目次と帳簿（EX-161 段階2）", () => {
   test("書類→帳簿／名簿、ペン→報告メモ。入口が違っても開く先は同じ画面", async ({ page }) => {
     const errors = await freshPage(page);
     await interview(page);
+    await seedFirstReport(page); // 書類は開いた帳面の上（最初の報告書が届いてから。P-055）
     await page.locator('[data-room-object="papers"]').click({ force: true });
     await expect(page.locator(".room-bubble-item")).toHaveText(["帳簿", "名簿"]);
     await page.locator(".room-bubble-item", { hasText: "帳簿" }).click();
@@ -111,6 +132,7 @@ test.describe("吹き出しの目次と帳簿（EX-161 段階2）", () => {
   test("ホームの計器は外れ、帳簿と出発の画面に出る。1秒の再描画でも吹き出しは残り、枠を移すと閉じる", async ({ page }) => {
     await freshPage(page);
     await interview(page);
+    await seedFirstReport(page); // 書類は開いた帳面の上（最初の報告書が届いてから。P-055）
     await expect(page.locator("#app > .paper-meters")).toHaveCount(0);
     await page.evaluate(() => setRoute("quests"));
     await expect(page.locator(".paper-meters")).toContainText("所持金");
@@ -171,12 +193,14 @@ const PANEL_TABLE = {
 // ★ 絵に物がある枠（P-017）。位置は絵全体に対する％。assets/home の土台の絵（季節が違っても物の位置は同じ）の物の上に合わせた値。
 //   受付嬢は透明な余白を除いた人の形（P-046：絵の人は x59.5〜63.4・y36.4〜43.3。頭と肩だけが出る）を含む。カウンターは受付嬢の下から、本棚は受付嬢の左まで（受付嬢が手前）。
 const PICTURE_TABLE = {
-  backyard: [17, 20, 7, 32], book: [14.3, 73.4, 12, 9], board: [38.7, 27, 8.9, 13.5], shelf: [47.7, 25, 10.3, 18.3],
+  backyard: [17, 20, 7, 32], board: [38.7, 27, 8.9, 13.5], shelf: [47.7, 25, 10.3, 18.3],
   receptionist: [58, 34.3, 7, 9], counter: [51.4, 43.3, 21.9, 12.1],
   // ★ P-018：エルシーの場所・ペンはパーツ（ROOM_PARTS）の絵の位置。x＝絵の真ん中−幅/2・y＝絵の下端−高さ・高さ＝幅×縦横比×(1368/677)
   //   寝床（403×294・x73.8・下端70.1・幅9.9）／ペン（300×452・x73.1・下端94.5・幅7）
   //   ★ P-041：寝床の絵を表示用の版（600×437 → 403×294）にしたので、高さが 14.57 → 14.59（y 55.53 → 55.51）。絵の縦横比に枠を合わせた結果で、動いたのは 0.02 ポイント（約0.15px）
-  elsie: [68.85, 55.51, 9.9, 14.59], pen: [69.6, 73.19, 7, 21.31]
+  elsie: [68.85, 55.51, 9.9, 14.59], pen: [69.6, 73.19, 7, 21.31],
+  // ★ P-055：本は机の上のパーツ（閉じた本・198×81・x20.18・下端82.87・幅14.47）になり、押せる枠はパーツの絵の位置から決まる（以前の値は [14.3, 73.4, 12, 9]）
+  book: [12.95, 70.91, 14.47, 11.96]
 };
 // 絵の受付嬢の人の形（絵の上の％。受付嬢の絵の透明度が半分より濃い所の外枠）。真ん中を押すと受付嬢の一言が出る
 // ★ P-046：受付嬢を小さく低くした（絵は left 55.85・top 34.6・width 9.8、下 36.8% を隠す）。人の形は、前の人の形（x59.3〜64.1・y30.9〜43.1）を同じ割合で新しい置き方に写した値。下端は隠した線（天板＝43.3）
@@ -207,6 +231,7 @@ test.describe("物の置き場所（絵の物に合わせた枠・P-017／ほか
       state.ecologyRecord = { er_t: { id: "er_t", target: "森喰い兎", name: null, nameDraft: "", nameConfirmedAt: null, area: "", category: "", confirmed: [], guess: "", nextCheck: "", legacy: "" } };
       render();
     });
+    await seedFirstReport(page); // 書類・書類の山は最初の報告書が届いてから（P-055）
     const ids = await page.locator(".room-objects [data-room-object]").evaluateAll((els) => els.map((e) => e.dataset.roomObject));
     expect(ids.slice().sort()).toEqual(ALL_IDS);
     expect(errors).toEqual([]);
@@ -416,10 +441,11 @@ test.describe("ホームの背景（絵の層・P-015）", () => {
       expect(v.uk, `${s}：受付嬢の層`).toBe(true);
       await expect(page.locator(".room-uk"), `${s}：受付嬢が見える`).toBeVisible();
     }
-    expect(seen.spring.st).toBe("assets/web/home/spring-static.webp");
-    expect(seen.summer.st).toBe("assets/web/home/summer-static.webp");
-    expect(seen.autumn.st).toBe("assets/web/home/autumn-static.webp");
-    expect(seen.winter.st).toBe("assets/web/home/winter-orig.webp");
+    // ★ P-055：背景は手前の机を空にした版（*-empty）
+    expect(seen.spring.st).toBe("assets/web/home/spring-static-empty.webp");
+    expect(seen.summer.st).toBe("assets/web/home/summer-static-empty.webp");
+    expect(seen.autumn.st).toBe("assets/web/home/autumn-static-empty.webp");
+    expect(seen.winter.st).toBe("assets/web/home/winter-orig-empty.webp");
     for (const s of ["spring", "summer", "autumn"]) { expect(seen[s].sunHidden, `${s}：木漏れ日の層`).toBe(false); expect(seen[s].dp).toBe(`assets/web/home/${s}-dapple.webp`); }
     expect(seen.winter.sunHidden, "冬は木漏れ日の層が無い").toBe(true);
     // 画面に見える木漏れ日の層は、冬は0枚・夏は1枚以上
@@ -469,7 +495,7 @@ test.describe("ホームの背景（絵の層・P-015）", () => {
     expect(mid2.noon).toBeCloseTo(0.5, 5);
     expect(mid2.evening).toBeCloseTo(0.5, 5);
     // 夕の絵が読み込まれている
-    expect(await page.locator('.room-tg[data-t="evening"] .room-st').getAttribute("src")).toBe("assets/web/home/summer-evening-static.webp");
+    expect(await page.locator('.room-tg[data-t="evening"] .room-st').getAttribute("src")).toBe("assets/web/home/summer-evening-static-empty.webp");
     // 夏以外は時刻を変えても昼の1枚
     await devSeason(page, "autumn");
     expect(await at(7)).toEqual({ morning: 0, noon: 1, evening: 0 });
@@ -675,9 +701,11 @@ test.describe("ホームのパーツ（P-018）", () => {
   test("パーツの層が出る：寝床・ペン・砂時計。絵は読み込めている。表の位置（真ん中・下端・幅）に置かれ、季節が替わっても同じ絵", async ({ page }) => {
     const errors = await freshPage(page);
     await interview(page);
+    await seedFirstReport(page); // 机の物が全部置かれた状態で測る（砂時計・開いた帳面は報告書が届いてから。P-055）
+    await seedFirstCreature(page); // 閉じた本は最初の生き物に出会ってから
     await devSeason(page, "summer");
     let parts = await partInfo(page);
-    expect(parts.map((p) => p.id)).toEqual(["elsie", "pen", "hourglass"]); // P-053：砂時計が加わった
+    expect(parts.map((p) => p.id)).toEqual(["elsie", "pen", "book", "openbook", "hourglass"]); // P-053：砂時計が加わった／P-055：机の上の本2つが加わった
     expect(parts.find((p) => p.id === "elsie").loaded).toEqual([true, 403, 294]); // 表示用の版（P-041。元の絵は 600×437）
     expect(parts.find((p) => p.id === "pen").loaded).toEqual([true, 300, 452]);
     for (const p of parts) {
@@ -706,7 +734,8 @@ test.describe("ホームのパーツ（P-018）", () => {
     await page.waitForTimeout(300);
     await interview(page);
     await expect(page.locator(".room-dev")).toHaveCount(0);
-    await expect(page.locator(".room-part")).toHaveCount(3); // 寝床・ペン・砂時計（P-053）
+    await expect(page.locator(".room-part")).toHaveCount(5); // 寝床・ペン・本2つ（P-055）・砂時計（P-053）。置かれていない物は隠れている（下の試験）
+    await expect(page.locator(".room-part:not([hidden])")).toHaveCount(2); // 始めたばかりで見えるのは寝床とペンだけ（P-055）
     expect(errors.filter((e) => !/favicon/.test(e))).toEqual([]);
   });
 
@@ -823,8 +852,10 @@ test.describe("ホームのパーツ（P-018）", () => {
     expect(Math.abs(e.bottom - 60)).toBeLessThan(0.3);
     expect(Math.abs(e.w - 12)).toBeLessThan(0.3);
     // 表の列は全部のパーツで同じ（id・絵・絵の大きさ・位置 x／y・幅 w・影）
-    const keys = await page.evaluate(() => [...new Set(ROOM_PARTS.map((p) => Object.keys(p).sort().join()))]);
-    expect(keys).toEqual(["ih,img,id,iw,shadow,w,x,y".split(",").sort().join()]);
+    // ★ P-055：机の上の本2つは影を持たない（shadow の列だけ無くてよい）
+    const keys = await page.evaluate(() => [...new Set(ROOM_PARTS.map((p) => Object.keys(p).filter((k) => k !== "shadow").sort().join()))]);
+    expect(keys).toEqual(["ih,img,id,iw,w,x,y".split(",").sort().join()]);
+    expect(await page.evaluate(() => ROOM_PARTS.filter((p) => !p.shadow).map((p) => p.id))).toEqual(["book", "openbook"]);
     expect(errors).toEqual([]);
   });
 });
@@ -1086,7 +1117,7 @@ test.describe("?dev=1「12通りを見る」（P-022）", () => {
       expect(x.tgs.length, id).toBeGreaterThan(0);
       expect(x.tgs.every((g) => g.st), id + " 絵が付く").toBe(true);
       expect(Number(x.uk), id + " 受付嬢").toBe(1);
-      expect(x.parts, id + " パーツ").toBe(3); // 寝床・ペン・砂時計（P-053）
+      expect(x.parts, id + " パーツ").toBe(5); // 寝床・ペン・本2つ（P-055）・砂時計（P-053）。12通りの窓は置かれ方を見ない（絵の確認用。全部出る）
       expect(x.objects, id + " 押せる枠は無い").toBe(0);
       expect(Math.abs(x.sw / x.h - 1368 / 677), id + " 縦横比").toBeLessThan(0.01);
     }
@@ -1100,12 +1131,12 @@ test.describe("?dev=1「12通りを見る」（P-022）", () => {
     const m = await minis(page);
     const at = (s, h) => m.find((x) => x.season === s && x.hour === String(h));
     for (const h of HOURS) {
-      expect(at("winter", h).tgs.every((g) => g.st.endsWith("winter-orig.webp") && !g.dapple), "冬は木漏れ日の層が無い").toBe(true);
-      for (const s of ["spring", "autumn"]) expect(at(s, h).tgs.every((g) => g.st.endsWith(`${s}-static.webp`) && g.dapple), s).toBe(true);
+      expect(at("winter", h).tgs.every((g) => g.st.endsWith("winter-orig-empty.webp") && !g.dapple), "冬は木漏れ日の層が無い").toBe(true);
+      for (const s of ["spring", "autumn"]) expect(at(s, h).tgs.every((g) => g.st.endsWith(`${s}-static-empty.webp`) && g.dapple), s).toBe(true);
     }
-    expect(at("summer", 7).tgs.map((g) => g.st.split("/").pop())).toEqual(["summer-morning-static.webp"]);
-    expect(at("summer", 12).tgs.map((g) => g.st.split("/").pop())).toEqual(["summer-static.webp"]);
-    expect(at("summer", 17).tgs.map((g) => g.st.split("/").pop())).toEqual(["summer-evening-static.webp"]);
+    expect(at("summer", 7).tgs.map((g) => g.st.split("/").pop())).toEqual(["summer-morning-static-empty.webp"]);
+    expect(at("summer", 12).tgs.map((g) => g.st.split("/").pop())).toEqual(["summer-static-empty.webp"]);
+    expect(at("summer", 17).tgs.map((g) => g.st.split("/").pop())).toEqual(["summer-evening-static-empty.webp"]);
     // 影：朝は負・昼は0・夕は正。冬は薄い
     expect(Number(at("spring", 7).shDx)).toBeLessThan(0);
     expect(Number(at("spring", 12).shDx)).toBe(0);
@@ -1326,7 +1357,7 @@ test.describe("ホームの次に押す物の目印（P-032）", () => {
     await interview(page);
     // 押せる物すべてに縁取りがあり、動いていない
     const frames = await page.evaluate(() => [...document.querySelectorAll("button.room-hit")].map((b) => { const cs = getComputedStyle(b.querySelector(".room-frame")); return { id: b.dataset.roomObject, w: cs.borderTopWidth, anim: cs.animationName }; }));
-    expect(frames.length).toBeGreaterThan(5);
+    expect(frames.length, "押せる物（掲示板・本棚・受付嬢・エルシー・ペン。書類・書類の山・本はまだ置かれていない。P-055）").toBeGreaterThanOrEqual(5);
     for (const f of frames.filter((f) => f.id !== "board")) { expect(f.w, `${f.id} の縁取り`).toBe("1px"); expect(f.anim, `${f.id} は明滅しない`).toBe("none"); }
     // 表：付箋の6段すべてに対応が書いてある（null＝強調なし）
     expect(await page.evaluate(() => STICKY_NOTES.map((n) => [n.id, ROOM_NEXT_BY_STICKY[n.id]]))).toEqual([
