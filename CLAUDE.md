@@ -203,6 +203,7 @@ grep -rnE "test\.(fixme|skip)\(" tools/tests/               # 走らないテス
 - ⚠️ ★ **未実装のテストを `current` に置かない。** 置くと `npm test` が常に赤になり、
   **退行なのか未着手なのか区別できなくなる**＝自走の判定がそこで死ぬ。
 - ⚠️ ★ **`fixme` を外すのは実装したときだけ。** 通らないから外す、をやらない。
+- ★ **新しい試験では `waitForTimeout`（決まった時間だけ待つ）を使わず、状態を待つ**（`helpers/app.js` の `appReady`・`waitViewChanged`、`expect.poll`、`toBeVisible` など）（2026-12-09・P-056）。どうしても要るときは、理由をその行のコメントに書き、`node tools/tests/wait-budget.js --write` で一覧（`tools/tests/wait-budget.json`）の数を上げる。★ 数は `current/wait-budget.spec.js` が見張る（**増えると落ちる。減らしたら一覧を書き直す**＝落ちる。一覧に無いファイルは0とみなす）。理由：固定の待ちは遅い CPU で足りず、全件の中で1回だけ落ちる揺れを作る（P-046・P-054）。
 - ★ **どのテストも `freshPage()` で localStorage を消してから始める**（`tools/tests/helpers/app.js`）。
   使い捨ての動線ハーネスは、1つのブラウザで依頼を連続で回して「遠征開始が押せない」で**2回中断した**
   （負傷と回復待ちが溜まったため）。**1テスト＝1つまっさらな状態**にして、その形を構造的に避けている。
