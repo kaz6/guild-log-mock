@@ -224,7 +224,7 @@ test.describe("ホームの砂時計（P-053）", () => {
   test("?dev=1 のパーツの道具で動かせる：台ごと動き、ガラスは台に対して同じ位置のまま", async ({ page }) => {
     const errors = await freshPage(page);
     await interview(page);
-    await seedFirstReport(page) // 砂時計は最初の遠征を送り出すか報告書が届くまで机に置かれない（P-055。隠れた絵は測れない）;
+    await seedFirstReport(page); // 砂時計は最初の遠征を送り出すか報告書が届くまで机に置かれない（P-055。隠れた絵は測れない）
     const rel = () => page.evaluate((sel) => {
       const s = document.querySelector(`${sel} img`).getBoundingClientRect();
       const g = document.querySelector(`${sel} .hg-glass img`).getBoundingClientRect();
@@ -247,7 +247,7 @@ test.describe("ホームの砂時計（P-053）", () => {
   test("ガラスは台の腕の間に収まる：ガラスの軸の真ん中が、台の受け金具の高さの真ん中に来る", async ({ page }) => {
     const errors = await freshPage(page);
     await interview(page);
-    await seedFirstReport(page) // 砂時計は最初の遠征を送り出すか報告書が届くまで机に置かれない（P-055。隠れた絵は測れない）;
+    await seedFirstReport(page); // 砂時計は最初の遠征を送り出すか報告書が届くまで机に置かれない（P-055。隠れた絵は測れない）
     const r = await page.evaluate((sel) => {
       const s = document.querySelector(`${sel} img`).getBoundingClientRect();
       const g = document.querySelector(`${sel} .hg-glass img`).getBoundingClientRect();
