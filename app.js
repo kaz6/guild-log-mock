@@ -3654,8 +3654,8 @@ function roomPartBox(id) {
 //   ★ 置き直しは ?dev=1 のパーツの道具（P-019）で台ごと動く（ガラス・砂は台の箱の中の％で置いてある）。
 const ROOM_HOURGLASS = {
   flipMs: 1200,                       // 返る時間（仮）
-  glassImg: "parts/hourglass-glass.webp", glassIw: 179, glassIh: 269, // ガラスの絵（表示用の版。縦横比に使う）
-  scale: 0.54,                        // ガラスを台に対して縮める倍率（元の絵のまま 1。仮。見本の組み上がりで約 0.53）
+  glassImg: "parts/hourglass-glass.webp", glassIw: 195, glassIh: 293, // ガラスの絵（表示用の版。縦横比に使う）
+  scale: 0.56,                        // ガラスを台に対して縮める倍率（元の絵のまま 1。仮。軸の先が台の受け金具に触れる値。見本の組み上がりは約 0.53）
   // 台の絵（832×1248）の中の、ガラスの軸の真ん中（腕の受け金具の高さ）
   standW: 832, standH: 1248, axleX: 415.5, axleY: 521,
   // ガラスの絵（832×1248）の中の、胴の帯の真ん中（回る軸）と、砂の形
@@ -3760,7 +3760,7 @@ function roomHourglassStartPending() {
   // 回り終えたとき、上に新しい残り（remain）が来るように、返す前は鏡（上＝1−remain）を見せる
   node.style.transition = "none";
   node.style.transform = "rotate(0deg)";
-  node.querySelector(".hg-sand").innerHTML = roomHourglassSandSvg(1 - remain, false);
+  roomHourglassPaintSand(node.querySelector(".hg-sand"), roomHourglassSandSvg(1 - remain, false));
   void node.offsetWidth;
   node.style.transition = `transform ${H.flipMs}ms ease-in-out`;
   node.style.transform = "rotate(180deg)";
@@ -3773,6 +3773,21 @@ function roomHourglassStartPending() {
     if (roomView?.isConnected) syncRoomHourglass(roomView);
   }, H.flipMs + 40);
 }
+// 砂の SVG の中身を入れ替える。★ 落ちる筋（.hg-stream）が前も今もあるときは、筋の要素を残して長さだけ変える（作り直すと、毎秒ごとに破線の動きが最初からになって途切れる）
+function roomHourglassPaintSand(svg, markup) {
+  const t = document.createElement("template");
+  t.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg">${markup}</svg>`;
+  const next = [...t.content.firstChild.childNodes];
+  const newLine = next.find((n) => n.classList?.contains("hg-stream"));
+  const oldLine = svg.querySelector(".hg-stream");
+  if (newLine && oldLine) {
+    oldLine.setAttribute("y2", newLine.getAttribute("y2"));
+    [...svg.childNodes].forEach((n) => { if (n !== oldLine) n.remove(); });
+    oldLine.before(...next.filter((n) => n !== newLine));
+  } else {
+    svg.replaceChildren(...next);
+  }
+}
 // 砂を今の量に合わせる（毎回の描き直しと1分の時計から。量が変わったときだけ SVG を作り直す）
 function syncRoomHourglass(el) {
   if (roomHourglass.flipping) return; // 返っている間は触らない
@@ -3782,7 +3797,7 @@ function syncRoomHourglass(el) {
   const key = remain === null ? "idle" : remain.toFixed(3);
   if (node.dataset.hgKey === key) return;
   node.dataset.hgKey = key;
-  node.querySelector(".hg-sand").innerHTML = remain === null ? roomHourglassSandSvg(0, false) : roomHourglassSandSvg(remain, remain > 0);
+  roomHourglassPaintSand(node.querySelector(".hg-sand"), remain === null ? roomHourglassSandSvg(0, false) : roomHourglassSandSvg(remain, remain > 0));
 }
 // ── ホームのエルシー（2026-12-03・P-030）──────────────────────────────────────────
 //   ★ 出し分けと動き。**数はこの表（ROOM_ELSIE_POSES・ROOM_ELSIE）にまとめた**（あとで変えやすくする）。★ **値は全部仮・作者未確認**（相談チャットの仮決め＋縮尺・道すじは係の仮決め）。

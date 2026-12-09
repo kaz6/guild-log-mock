@@ -91,6 +91,23 @@ test.describe("ホームの砂時計（P-053）", () => {
     expect(errors.filter((e) => !/favicon/.test(e))).toEqual([]);
   });
 
+  test("量が変わっても落ちる筋の要素は作り直さない（作り直すと破線の動きが毎秒途切れる）", async ({ page }) => {
+    const errors = await freshPage(page);
+    await interview(page);
+    await departQuest(page, "ギルドの掃除", "等倍");
+    await page.waitForFunction(() => !roomHourglass.flipping, undefined, { timeout: 5000 });
+    await setRemain(page, 0.8);
+    await page.evaluate((sel) => { window.__line = document.querySelector(`${sel} .hg-stream`); }, PART);
+    await setRemain(page, 0.4);
+    const r = await page.evaluate((sel) => ({ same: document.querySelector(`${sel} .hg-stream`) === window.__line, n: document.querySelectorAll(`${sel} .hg-stream`).length, y2: Number(window.__line.getAttribute("y2")) }), PART);
+    expect(r.same, "同じ要素").toBe(true);
+    expect(r.n).toBe(1);
+    expect(r.y2, "長さ（下の砂の山の頂）は新しい量に合う").toBeGreaterThan(700);
+    const f = await sandFractions(page);
+    expect(Math.abs(f.up - 0.4)).toBeLessThan(0.03);
+    expect(errors.filter((e) => !/favicon/.test(e))).toEqual([]);
+  });
+
   test("2本出したら、早く帰るほうの残りを見せる", async ({ page }) => {
     const errors = await freshPage(page);
     await interview(page);

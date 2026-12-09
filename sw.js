@@ -23,8 +23,8 @@
 //      この SW が自分のキャッシュを全部消して、自分を登録から外す（画面は再読み込みしない）。
 //      そのあと app.js の registerServiceWorker の呼び出しを消す（先に消すと、端末の SW は外れないまま残る）。
 //   ② 1台だけ外す：その端末で URL の末尾に ?sw=off を付けて開く（app.js の registerServiceWorker。キャッシュも消す）。
-const SW_VERSION = "2026-12-09-1";
-const ASSET_FINGERPRINT = "91af365d8c66838d";
+const SW_VERSION = "2026-12-09-2";
+const ASSET_FINGERPRINT = "4f6a805e8987f61d";
 const KILL_SWITCH = false;
 
 const CACHE_PREFIX = "guild-log-";
