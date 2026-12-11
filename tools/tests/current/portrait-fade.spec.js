@@ -44,7 +44,7 @@ test.describe("立ち絵の出し方（P-037）", () => {
     const table = await page.evaluate(() => PORTRAIT_FADE.map((r) => ({ ...r })));
     expect(table.map((r) => r.id)).toEqual(["enter", "hired"]);
     for (const r of table) expect([r.out, r.in, r.overlap, r.gap], r.id).toEqual([200, 250, false, 0]);
-    expect(table.map((r) => r.face)).toEqual(["b", "c"]);
+    expect(table.map((r) => r.face)).toEqual(["a", "c"]); // P-057：最初に出る顔は a（作者が ?dev=1 で決めた）
   });
 
   test("?dev なしでは道具が出ず、置いた値も効かない（顔は5枚のうち使う3枚だけ読む）", async ({ page }) => {
@@ -94,7 +94,7 @@ test.describe("立ち絵の出し方（P-037）", () => {
     await page.locator("[data-room-dev-copy]").click();
     const text = await page.locator(".room-dev-out").inputValue();
     expect(text).toContain("立ち絵の出し方の表（PORTRAIT_FADE）");
-    expect(text).toContain('{ id: "enter", face: "b", out: 200, in: 250, overlap: false, gap: 0 },');
+    expect(text).toContain('{ id: "enter", face: "a", out: 200, in: 250, overlap: false, gap: 0 },');
     expect(text).toContain('{ id: "hired", face: "smile", out: 800, in: 250, overlap: true, gap: 100 },');
     expect(text).toContain("（変えた）");
     expect(text, "パーツの表も同じ出口に並ぶ").toContain("ROOM_PARTS");
@@ -197,7 +197,7 @@ test.describe("立ち絵の出し方（P-037）", () => {
     await freshPage(page);
     await expect(frame(page)).not.toHaveAttribute("data-pf", /./);
     expect(await frame(page).locator(".interview-face").evaluateAll((els) => els.map((e) => e.getAttribute("style") || ""))).toEqual(["", "", ""]);
-    expect(await frame(page).locator(".interview-face[data-f='b']").evaluate((e) => getComputedStyle(e).opacity)).toBe("1");
+    expect(await frame(page).locator(".interview-face[data-f='a']").evaluate((e) => getComputedStyle(e).opacity)).toBe("1"); // P-057：最初の顔は表の enter（a）
     await turnToHired(page);
     await expect(frame(page)).not.toHaveAttribute("data-pf", /./);
     expect(await frame(page).locator(".interview-face[data-f='c']").evaluate((e) => getComputedStyle(e).opacity)).toBe("1");
