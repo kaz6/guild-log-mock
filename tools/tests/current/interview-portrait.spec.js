@@ -39,7 +39,7 @@ async function toBeforeHired(page) {
 }
 
 test.describe("面接の受付嬢の立ち絵（P-023）", () => {
-  test("面接の画面に立ち絵の3枚が出る（読み込めている）。いまは口とじ（b）の1枚だけが見える", async ({ page }) => {
+  test("面接の画面に立ち絵の3枚が出る（読み込めている）。最初のページは表の「最初に出るとき」の顔（a）の1枚だけが見える（P-057）", async ({ page }) => {
     const errors = await freshPage(page);
     await expect(page.locator(".interview-portrait .interview-face")).toHaveCount(3);
     // ★ P-048：最初に出るときのフェード（200+250ms）が終わって、inline が外れるまで待つ（以前は freshPage の固定 400ms がこれを兼ねていた）
@@ -49,8 +49,8 @@ test.describe("面接の受付嬢の立ち絵（P-023）", () => {
     expect(sizes.map((s) => s.f)).toEqual(FACES);
     // ★ 画面が読むのは表示用の版（assets/web/ の WebP・400×689。P-041）。元の絵は 820×1412。比はほぼ同じ（枠は 820:1412 のまま）
     sizes.forEach((s) => { expect(s.w, `${s.f} の幅`).toBe(400); expect(s.h, `${s.f} の高さ`).toBe(689); expect(Math.abs(s.w / s.h / (820 / 1412) - 1), `${s.f} の縦横比のずれ`).toBeLessThan(0.001); });
-    expect(await face(page)).toBe("b");
-    expect(sizes.filter((s) => s.op === "1").map((s) => s.f), "見えているのは1枚だけ").toEqual(["b"]);
+    expect(await face(page), "最初のページ（P-057：表の enter の顔）").toBe("a");
+    expect(sizes.filter((s) => s.op === "1").map((s) => s.f), "見えているのは1枚だけ").toEqual(["a"]);
     // 基本の枠の「受付」の文字（::after）は立ち絵では出ない
     expect(await page.locator(".interview-portrait").evaluate((el) => getComputedStyle(el, "::after").content)).toBe("none");
     expect(errors).toEqual([]);
@@ -58,7 +58,7 @@ test.describe("面接の受付嬢の立ち絵（P-023）", () => {
 
   test("口パク：ページが変わった直後だけ a、すぐ b に戻る。描き直しだけでは a にならない", async ({ page }) => {
     await freshPage(page);
-    expect(await face(page)).toBe("b");
+    expect(await face(page), "最初のページ（P-057：表の enter の顔）").toBe("a");
     await page.locator(".window-next").first().click(); // 続き ▼（ページが変わる）
     expect(await face(page), "ページが変わった直後").toBe("a");
     await expect.poll(() => face(page), { timeout: 3000 }).toBe("b");
