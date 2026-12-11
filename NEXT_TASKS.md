@@ -1593,3 +1593,5 @@ Obsidian移行・Codexレビュー体制の検証が落ち着いたら着手す�
 > 保留：物が置かれる順・本2つの位置と影・空の机の継ぎ目や色はスマホで作者が見て決める（?dev=1 のパーツの道具で動かせる）。
 > 完了（2026-12-09・P-056）：✅save-compat.spec.js の固定の時間待ち8か所を状態待ちに替え、`waitForTimeout` を増やさない見張り（`tools/tests/wait-budget.js`・`wait-budget.json`・`current/wait-budget.spec.js`）を足した。
 > 次にやった方がよさそうなこと：残りの固定待ち214か所（room.spec.js 45・title.spec.js 14・screen-overlay.spec.js 14・app-frame.spec.js 12 ほか）と helpers/app.js の7か所を、触る試験のついでに状態待ちへ替えて、一覧の数を下げる。
+> 完了（2026-12-12・P-057）：✅作者が ?dev=1 で決めた値を入れた（砂時計 x 6.0・y 87.5・w 8.0／面接で最初に出る受付嬢の顔 a）。
+> 次にやった方がよさそうなこと：砂時計の新しい位置は押せる枠「証」とほぼ重なるので、押す所と絵の置き方を作者が見て決める。
