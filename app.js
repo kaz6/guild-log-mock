@@ -2938,7 +2938,7 @@ const PORTRAIT_FACE_FILES = {
 };
 const PORTRAIT_FACE_LABELS = { a: "面接中・口あき", b: "面接中・口とじ", c: "採用です", smile: "通常の笑顔", think: "考える顔" };
 const PORTRAIT_FADE = [
-  { id: "enter", label: "面接で最初に出るとき", from: null, face: "b", out: 200, in: 250, overlap: false, gap: 0 },
+  { id: "enter", label: "面接で最初に出るとき", from: null, face: "a", out: 200, in: 250, overlap: false, gap: 0 },
   { id: "hired", label: "面接中 → 「合格です！」", from: "b", face: "c", out: 200, in: 250, overlap: false, gap: 0 }
 ];
 const PORTRAIT_FADE_MAX_MS = 3000;
@@ -3652,7 +3652,7 @@ const ROOM_PARTS = [
   // 机の上の本2つ（P-055）。手前の机は空の絵（*-empty）で、物はパーツで置く。影は付けない（元の絵の影は机の帯に残っていない見込み。shadow が無いパーツは影の枠を作らない）。置かれる順は ROOM_DESK_ORDER
   { id: "book", img: "parts/desk-closed-book.webp", iw: 198, ih: 81, x: 20.18, y: 82.87, w: 14.47 },                           // 閉じた本（＝生態目録）。押せる枠は ROOM_OBJECTS の "book"（パーツの絵の位置から決める）
   { id: "openbook", img: "parts/desk-open-book.webp", iw: 595, ih: 167, x: 47.70, y: 100.00, w: 43.49 },                       // 開いた帳面（＝書類・書類の山の押せる枠の下の絵）。枠は "papers"・"pile" が今の位置のまま重なる
-  { id: "hourglass", img: "parts/hourglass-stand.webp", iw: 326, ih: 489, x: 68.5, y: 45.2, w: 8, shadow: { cx: 0.5, sw: 0.85, ar: 3.5 } } // 砂時計（P-053）。根の台（ガラス無し）。ガラスと砂は ROOM_HOURGLASS・roomPartHtml。受付のカウンターの上（仮・作者未確認）
+  { id: "hourglass", img: "parts/hourglass-stand.webp", iw: 326, ih: 489, x: 6, y: 87.5, w: 8, shadow: { cx: 0.5, sw: 0.85, ar: 3.5 } } // 砂時計（P-053）。根の台（ガラス無し）。ガラスと砂は ROOM_HOURGLASS・roomPartHtml。手前の机の左端（2026-12-12・P-057：作者が ?dev=1 で決めた値 x 6.0・y 87.5・w 8.0）
 ];
 // パーツの絵の枠（押せる枠・絵の上の％）。絵の真ん中・下端を基準に、絵の縦横比から高さを出す
 function roomPartBox(id) {
