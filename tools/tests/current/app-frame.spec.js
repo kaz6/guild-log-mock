@@ -64,54 +64,43 @@ test("切り替えないとき（既定）は今の形：ホームはページ�
   expect(errors).toEqual([]);
 });
 
-test("?app=1 のホーム：ページ全体は動かない。動くのは部屋の下の帯だけで、部屋と付箋は動かない", async ({ page }) => {
+// ★ P-058：遠征中のカードも部屋の下から消えた（砂時計の上のゲージと、砂時計を押して開く遠征中の画面へ）ので、部屋の下の帯（.home-lower）には何も入らない。
+//   以前の「帯の中だけが動く・描き直しをまたいでも位置が戻らない」は、同じ見方を**遠征中の画面（重ね窓）の中**に移した（合格の基準は同じ：ページ全体は動かず、中だけが動き、1秒ごとの描き直しで位置が戻らない）。
+test("?app=1 のホーム：ページ全体は動かない。部屋の下の帯は空で、部屋と付箋は動かない（遠征中のカードは部屋の下に無い）", async ({ page }) => {
   const errors = await homeInFrame(page, 3);
   expect(await frame(page)).toBe(true);
+  expect(await page.evaluate(() => getExpeditions().length), "遠征は4本出ている").toBe(4);
   const s = await pageScroll(page);
   expect(s.over, "ページ全体の高さ＝画面の高さ").toBeLessThanOrEqual(0);
   await page.evaluate(() => window.scrollTo(0, 9999));
   expect(await page.evaluate(() => window.scrollY), "ページ自体は動かない").toBe(0);
-
   const lower = page.locator("#app > .home-lower");
   await expect(lower).toHaveCount(1);
-  const dims = await lower.evaluate((el) => ({ sh: el.scrollHeight, ch: el.clientHeight }));
-  expect(dims.sh, "帯の中身は帯より高い（帯の中だけで動かせる）").toBeGreaterThan(dims.ch);
-  expect(await page.locator("#app > .home-lower .card").count(), "カードは帯の中").toBeGreaterThan(0);
+  expect(await lower.evaluate((el) => el.children.length), "帯は空（カードは遠征中の画面へ移った）").toBe(0);
+  expect(await page.locator("#app .card").count(), "部屋の下にカードは無い").toBe(0);
   expect(await page.locator("#app > .room-window").count(), "部屋は帯の外（動かない側）").toBe(1);
-
-  const roomTop = () => page.evaluate(() => document.querySelector("#app > .room-window").getBoundingClientRect().top);
-  const noteTop = () => page.evaluate(() => document.querySelector(".sticky-note")?.getBoundingClientRect().top ?? null);
-  const before = { room: await roomTop(), note: await noteTop() };
-  await lower.evaluate((el) => { el.scrollTop = 400; });
-  const moved = await lower.evaluate((el) => el.scrollTop);
-  expect(moved, "帯が動く").toBeGreaterThan(0);
-  expect({ room: await roomTop(), note: await noteTop() }, "部屋と付箋は動かない").toEqual(before);
-  // ホームは1秒ごと（遠征があるあいだ）に render() で描き直される。描き直しをまたいでも、帯の位置は戻らない
-  await page.evaluate(() => { render(); render(); });
-  await page.waitForTimeout(1300);
-  await page.evaluate(() => render());
-  expect(await lower.evaluate((el) => el.scrollTop), "描き直しのあとも位置が残る").toBe(moved);
   expect(errors).toEqual([]);
 });
 
-test("?app=1 のホーム：遠征中の1秒ごとの描き直し（本物のタイマー）をまたいでも、帯の位置が戻らない", async ({ page }) => {
+test("?app=1 の遠征中の画面：ページ全体は動かず、窓の中だけが動く。1秒ごとの描き直し（本物のタイマー）をまたいでも、窓の中の位置が戻らない", async ({ page }) => {
   const errors = await freshPage(page);
   await interview(page);
   await departQuest(page, "買い出し", "等倍"); // ?dev=1 で出発する（加速の道具があるので）。等倍なので、このテストのあいだ遠征は帰らない
-  await copyExpeditions(page, 3); // P-050：部屋の下に残るのは進捗のカードだけなので、帯が動くだけの数を並べる
+  await copyExpeditions(page, 6); // 窓の中が窓より高くなる数のカードを並べる
   await page.goto(`${PLAIN_URL}?app=1`);      // 作者が開く形（?dev なし）。遠征は保存に残っている＝毎秒 render() が走る
-  await page.waitForTimeout(500);
-  expect(await page.evaluate(() => hasExpeditions()), "遠征中").toBe(true);
-  const lower = page.locator("#app > .home-lower");
-  await expect(lower).toHaveCount(1);
-  // 描き直しが本当に走っていることの確認：帯の中のカードの要素が、数秒のうちに作り直される
-  await page.evaluate(() => { window.__probeCard = document.querySelector("#app > .home-lower .card"); });
-  await lower.evaluate((el) => { el.scrollTop = 150; });
-  const moved = await lower.evaluate((el) => el.scrollTop);
-  expect(moved, "帯が動く").toBeGreaterThan(0);
-  await page.waitForTimeout(2600); // タイマー（1秒）が2回以上
-  expect(await page.evaluate(() => window.__probeCard !== document.querySelector("#app > .home-lower .card")), "帯の中は作り直されている（描き直しが走った）").toBe(true);
-  expect(await lower.evaluate((el) => el.scrollTop), "それでも位置は残る").toBe(moved);
+  await page.waitForFunction(() => hasExpeditions() && !!document.querySelector('button[data-room-object="hourglass"]'), undefined, { timeout: 15_000, polling: 50 });
+  await page.locator('button[data-room-object="hourglass"]').click({ force: true }); // 砂時計を押して遠征中の画面を開く
+  await expect(page.locator("#screenBody #expeditionsList .card")).toHaveCount(7);
+  expect((await pageScroll(page)).over, "ページ全体は動かない").toBeLessThanOrEqual(0);
+  const dims = await page.evaluate(() => { const b = document.getElementById("screenBody"); return { sh: b.scrollHeight, ch: b.clientHeight }; });
+  expect(dims.sh, "窓の中のカードが窓より高い（窓の中だけで動かせる）").toBeGreaterThan(dims.ch);
+  // 描き直しが本当に走っていることの確認：窓の中のカードの要素が、数秒のうちに作り直される
+  await page.evaluate(() => { window.__probeCard = document.querySelector("#screenBody #expeditionsList .card"); document.getElementById("screenBody").scrollTop = 150; });
+  const moved = await page.evaluate(() => document.getElementById("screenBody").scrollTop);
+  expect(moved, "窓の中が動く").toBeGreaterThan(0);
+  expect(await page.evaluate(() => window.scrollY), "ページは動かない").toBe(0);
+  await page.waitForFunction(() => window.__probeCard !== document.querySelector("#screenBody #expeditionsList .card"), undefined, { timeout: 10_000, polling: 100 }); // タイマー（1秒）が回って作り直された
+  expect(await page.evaluate(() => document.getElementById("screenBody").scrollTop), "それでも位置は残る").toBe(moved);
   expect(errors).toEqual([]);
 });
 

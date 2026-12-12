@@ -193,12 +193,13 @@ test.describe("部屋の下", () => {
     expect(errors).toEqual([]);
   });
 
-  test("遠征中の進捗だけは部屋の下に残る（知らせの一覧に無いため。仮）", async ({ page }) => {
+  test("遠征中のカードも部屋の下から消えた（P-058）：部屋の下は空。遠征中の画面は砂時計を押して開く（expedition-gauge.spec.js）", async ({ page }) => {
     const errors = await ready(page);
     await departQuest(page, "買い出し", "等倍");
     await page.evaluate(() => setRoute("home"));
-    await expect(page.locator("#app .card")).toHaveCount(1);
-    await expect(page.locator("#app .card")).toContainText("遠征中");
+    expect(await page.evaluate(() => hasExpeditions()), "遠征は出ている").toBe(true);
+    await expect(page.locator("#app .card")).toHaveCount(0);
+    expect(await belowRoom(page)).toEqual([]);
     await expect(page.locator("#app .reception")).toHaveCount(0);
     expect(errors).toEqual([]);
   });
