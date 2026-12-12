@@ -99,6 +99,11 @@ test("④-b 「Mock用：扉の音を待たず報告書を届ける」で即帰�
   await interview(page, "カズ");
   await seedClearedQuests(page, ["quest_tavern_errand", "quest_guild_cleanup"]);
   const { reportsBefore } = await departQuest(page, "廃屋の片付け", "60倍");
+  // ★ P-058：遠征中のカード（とこのボタン）はホームの部屋の下から、砂時計を押して開く遠征中の画面へ移った。
+  //   画面を開く手順が増えたので、帰るまでの猶予を実1秒→実1分に広げる（実1秒だと、開くあいだに自然に帰って一言の画面になりうる。帰りは「Mock用」ボタンからだけ来る）
+  await page.evaluate(() => { state.expeditions[0].durationMs *= 60; saveState(); render(); });
+  await page.locator('button[data-room-object="hourglass"]').click({ force: true });
+  expect(await page.evaluate(() => route)).toBe("expeditions");
   const mock = page.getByText("Mock用：扉の音を待たず報告書を届ける").first();
   await mock.waitFor({ timeout: 5_000 });
   await mock.click();

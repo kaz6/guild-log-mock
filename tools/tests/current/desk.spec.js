@@ -16,7 +16,7 @@ test("順の表は1か所：ペン→砂時計→開いた帳面→閉じた本�
   await interview(page);
   expect(await page.evaluate(() => Object.keys(ROOM_DESK_ORDER))).toEqual(["pen", "hourglass", "openbook", "book"]);
   // 表で決まる物のパーツ・押せる枠は、表の外では決めていない（ROOM_OBJECTS の show は roomDeskShown 経由）
-  expect(await page.evaluate(() => ROOM_OBJECTS.filter((o) => o.show && /roomDeskShown/.test(String(o.show))).map((o) => o.id).sort())).toEqual(["book", "papers", "pile"]);
+  expect(await page.evaluate(() => ROOM_OBJECTS.filter((o) => o.show && /roomDeskShown/.test(String(o.show))).map((o) => o.id).sort())).toEqual(["book", "hourglass", "papers", "pile"]); // ★ P-058：砂時計にも押せる枠（遠征中の画面）が付いた
   expect(errors).toEqual([]);
 });
 

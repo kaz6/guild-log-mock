@@ -1,6 +1,6 @@
 {
   "acceptance/money.spec.js": 2,
-  "current/app-frame.spec.js": 12,
+  "current/app-frame.spec.js": 9,
   "current/bond-chain.spec.js": 4,
   "current/bond-ecology.spec.js": 6,
   "current/bond-mina.spec.js": 6,

@@ -39,7 +39,7 @@ async function setRemain(page, r, { speed = 1, index = 0 } = {}) {
 }
 
 test.describe("ホームの砂時計（P-053）", () => {
-  test("部屋のパーツとして出る：台とガラスは別の層。ガラスは台の箱の中の％で置いてある。押せる枠は無い。遠征が無いときは砂は全部下・筋なし", async ({ page }) => {
+  test("部屋のパーツとして出る：台とガラスは別の層。ガラスは台の箱の中の％で置いてある。押せる枠は机に置かれてから（P-058）。遠征が無いときは砂は全部下・筋なし", async ({ page }) => {
     const errors = await freshPage(page);
     await interview(page);
     await expect(page.locator(PART)).toHaveCount(1);
@@ -54,9 +54,9 @@ test.describe("ホームの砂時計（P-053）", () => {
     expect(info.srcs[1]).toContain("hourglass-glass");
     expect(info.loaded.every(([c, ok]) => c && ok)).toBe(true);
     expect(info.standFirst, "台の絵が先（partInfo は最初の img を見る）").toBe(true);
-    // 押せる枠・反応なし（今回は作らない）
+    // 押せる枠は P-058 で付いた（押すと遠征中の画面。expedition-gauge.spec.js が見る）。机に置かれる前は枠も無い
     await expect(page.locator('[data-room-object="hourglass"]')).toHaveCount(0);
-    expect(await page.evaluate(() => ROOM_OBJECTS.some((o) => o.id === "hourglass"))).toBe(false);
+    expect(await page.evaluate(() => ROOM_OBJECTS.some((o) => o.id === "hourglass"))).toBe(true);
     // 遠征なし＝全部下
     const f = await sandFractions(page);
     expect(f.hasUp, "上の砂なし").toBe(false);

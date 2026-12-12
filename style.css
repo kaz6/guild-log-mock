@@ -1588,6 +1588,11 @@ body[data-look="paper"] .memo-text { color: var(--paper-ink); }
 .room-part .hg-glass { position: absolute; isolation: isolate; }
 .room-part .hg-glass img { display: block; }
 .room-part .hg-sand { position: absolute; left: 0; top: 0; width: 100%; height: 100%; z-index: 1; mix-blend-mode: multiply; filter: var(--ukf, none); overflow: visible; pointer-events: none; }
+/* 砂時計の上のゲージ（P-058）：遠征中の隊ごとに1本の細い横棒。大きさは台の幅の％（部屋が縮んでも比は同じ）。値は app.js の ROOM_GAUGE（--g-*）。早く帰る隊が一番下（column-reverse）。押せる枠・影の邪魔をしない（絵の層は pointer-events: none） */
+.room-part .hg-gauges { position: absolute; left: 50%; bottom: 100%; width: calc(var(--g-w) * 1%); transform: translateX(-50%); padding-bottom: calc(var(--g-lift) * 1%); display: flex; flex-direction: column-reverse; pointer-events: none; }
+.room-part .hg-gauges:empty { display: none; }
+.hg-gauge { display: block; position: relative; width: 100%; height: 0; padding-bottom: calc(var(--g-h) * 1%); margin-top: calc(var(--g-gap) * 1%); border-radius: 999px; background: var(--g-track); overflow: hidden; box-shadow: 0 0 0 1px rgba(255, 244, 220, .35); }
+.hg-gauge-fill { position: absolute; left: 0; top: 0; bottom: 0; background: var(--g-fill); border-right: 1px solid var(--g-edge); border-radius: 999px; filter: var(--ukf, none); }
 .hg-stream { stroke-dasharray: 26 14; animation: hg-fall .5s linear infinite; }
 @keyframes hg-fall { to { stroke-dashoffset: -40; } }
 @media (prefers-reduced-motion: reduce) { .hg-stream { animation: none; stroke-dasharray: none; } }

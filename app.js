@@ -973,7 +973,7 @@ const app = document.getElementById("app");
 //   ★ 各画面の描画は `screenHost()` に書く（窓が開いていれば #screenBody・開いていなければ #app）。画面の中身・route・setRoute の使い方は変えない。
 //   ★ 窓が開いているあいだ、下のホームは部屋だけを残す（renderHome の先頭）。ホームの下の札・カード類を二重に持たない。閉じるとホームの全体が戻る。
 //   閉じる：右上の × ／ 窓の外（暗い所）／ Esc。どれも setRoute("home")。
-const OVERLAY_ROUTES = ["quests", "adventurers", "observations", "ecology", "ledger", "reports", "report", "result", "menu", "notices"]; // menu＝システムメニュー（P-035。P-038 から入口は部屋のペン）／reports＝届いた報告書の一覧（P-049。入口は部屋の書類の山。ホームの報告書棚の欄の中身をそのまま移した）
+const OVERLAY_ROUTES = ["quests", "adventurers", "observations", "ecology", "ledger", "reports", "report", "result", "menu", "notices", "expeditions"]; // expeditions＝遠征中の画面（P-058。入口は部屋の砂時計。ホームの部屋の下にあった遠征中のカードをそのまま移した）／menu＝システムメニュー（P-035。P-038 から入口は部屋のペン）／reports＝届いた報告書の一覧（P-049。入口は部屋の書類の山。ホームの報告書棚の欄の中身をそのまま移した）
 const screenOverlayEl = document.getElementById("screenOverlay");
 const screenBodyEl = document.getElementById("screenBody");
 function screenOverlayOpen() { return OVERLAY_ROUTES.includes(route); }
@@ -2880,6 +2880,7 @@ function render() {
   if (route === "ledger") renderLedger();
   if (route === "reports") renderReports();
   if (route === "notices") renderNotices();
+  if (route === "expeditions") renderExpeditions();
   if (route === "report") renderReportDetail(state.activeReportId);
   if (route === "result") renderResult(nextResultReportId());
   if (route === "menu") renderSystemMenu();
@@ -3764,13 +3765,47 @@ function roomHourglassSandSvg(upper, stream) {
   }
   return out;
 }
+// ── 砂時計の上の残り時間のゲージ（2026-12-12・P-058）────────────────────────────────
+//   ★ いま遠征中の隊ごとに1本ずつ、砂時計の台の上に細い横棒を縦に重ねる。長さ＝残りの割合（減っていく）。数字は出さない（急かさない）。遠征が無ければ1本も出ない（休み・P-054 の砂でも出ない）。
+//   ・並び：早く帰る隊が下（砂時計に近い）。本数は max まで（それを超えたら、早く帰る順に max 本だけ。残りは出さない）。
+//   ・残りの割合の出し方は砂時計（roomHourglassRemain）と同じ：終わりの時刻は expeditionRealEndMs（体験版の倍率を含む）。
+//   ★ 値はすべて仮・作者未確認（相談チャットの仮決め＋係の仮決め）。**大きさ・色・本数はこの表1か所**で直せる。w・h・gap・lift は「ゲージ全体の幅」ではなく、
+//     w＝砂時計の台の幅に対する倍／h・gap＝ゲージの幅に対する倍（太さ・本どうしの間）／lift＝台の上端から浮かせる高さ（台の幅に対する倍）。部屋の大きさが変わっても比は変わらない。
+const ROOM_GAUGE = {
+  max: 6,                       // 同時に出す本数の上限（仮）
+  w: 0.9, h: 0.06, gap: 0.04, lift: 0.03,
+  fill: ROOM_HOURGLASS.sandColor, edge: ROOM_HOURGLASS.sandEdge, // 砂のはちみつ色に寄せる
+  track: "rgba(58, 40, 22, .45)"                                // 空の部分（ガラスの外の薄い影色）
+};
+// 砂時計の部品の中に置く、ゲージの入れ物（中身は syncRoomGauges が毎回の描き直しで入れる）
+function roomGaugesBoxHtml() {
+  const G = ROOM_GAUGE;
+  return `<div class="hg-gauges" aria-hidden="true" style="--g-w:${G.w * 100};--g-h:${G.h * 100};--g-gap:${G.gap * 100};--g-lift:${G.lift * 100};--g-fill:${G.fill};--g-edge:${G.edge};--g-track:${G.track}"></div>`;
+}
+// いま出すゲージの一覧（早く帰る順・max 本まで）。remain＝残りの割合（0〜1）
+function roomGaugeList(now = Date.now()) {
+  return getExpeditions()
+    .map((e) => { const end = expeditionRealEndMs(e); return { id: e.id, end, remain: Math.min(1, Math.max(0, (end - now) / Math.max(1, e.durationMs / getDemoSpeed()))) }; })
+    .sort((a, b) => a.end - b.end)
+    .slice(0, ROOM_GAUGE.max);
+}
+// ゲージを今の遠征に合わせる（毎回の描き直しから）。★ 長さが同じなら DOM を作り直さない
+function syncRoomGauges(el) {
+  const box = el.querySelector('.room-part[data-part="hourglass"] .hg-gauges');
+  if (!box) return;
+  const list = roomGaugeList().map((g) => ({ id: g.id, pct: +(g.remain * 100).toFixed(1) }));
+  const key = list.map((g) => `${g.id}:${g.pct}`).join("|");
+  if (box.dataset.gKey === key) return;
+  box.dataset.gKey = key;
+  box.innerHTML = list.map((g) => `<i class="hg-gauge" data-expedition="${escapeHtml(g.id)}" data-remain="${g.pct}"><i class="hg-gauge-fill" style="width:${g.pct}%"></i></i>`).join("");
+}
 // パーツ1つ分の中身（部屋の絵の層）。砂時計だけ、台の上にガラスと砂を重ねる（ほかは絵1枚）
 function roomPartHtml(p) {
   const img = `<img src="${ROOM_ASSET_DIR}${p.img}" alt="" draggable="false">`;
   if (p.id !== "hourglass") return img;
   const H = ROOM_HOURGLASS, s = H.scale;
   const left = (H.axleX - H.pivotX * s) / H.standW * 100, top = (H.axleY - H.pivotY * s) / H.standH * 100;
-  return `${img}<div class="hg-glass" style="left:${left.toFixed(3)}%;top:${top.toFixed(3)}%;width:${(s * 100).toFixed(3)}%;transform-origin:${(H.pivotX / H.glassW * 100).toFixed(3)}% ${(H.pivotY / H.glassH * 100).toFixed(3)}%"><svg class="hg-sand" viewBox="0 0 ${H.glassW} ${H.glassH}" aria-hidden="true">${roomHourglassSandSvg(0, false)}</svg><img src="${ROOM_ASSET_DIR}${H.glassImg}" alt="" draggable="false"></div>`;
+  return `${img}<div class="hg-glass" style="left:${left.toFixed(3)}%;top:${top.toFixed(3)}%;width:${(s * 100).toFixed(3)}%;transform-origin:${(H.pivotX / H.glassW * 100).toFixed(3)}% ${(H.pivotY / H.glassH * 100).toFixed(3)}%"><svg class="hg-sand" viewBox="0 0 ${H.glassW} ${H.glassH}" aria-hidden="true">${roomHourglassSandSvg(0, false)}</svg><img src="${ROOM_ASSET_DIR}${H.glassImg}" alt="" draggable="false"></div>${roomGaugesBoxHtml()}`;
 }
 // ── 休み（2026-12-09・P-054）────────────────────────────────────────────────────
 //   遠征（＝作業の時間）を終えて報告書を読んだら、受付嬢が砂時計を返し、休みの砂が落ちる（ポモドーロの休憩。作者の望み）。★ 値・言葉はすべて仮・作者未確認。
@@ -4120,7 +4155,6 @@ const ROOM_OBJECTS = [
   // ★ 本＝生態目録。最初の生き物に出会うまでは枠を付けず触れない（EX-163 段階3。enabled が偽のあいだは act が無い物と同じ扱い）
   //   P-055：本は机の上のパーツ（閉じた本）になり、押せる枠はパーツの絵の位置から決める（pen・elsie と同じ）。置かれる前（show が偽）は枠も無い（以前の enabled と同じ条件）
   { id: "book", label: "本", ...roomPartBox("book"), act: () => setRoute("ecology"), show: () => roomDeskShown("book") }, // 机の上の閉じた本
-  { id: "badge", label: "証", x: 2.67, y: 80, w: 6.67, h: 10 },
   // ── 真ん中 ──
   // ★ 本棚＝名簿類（2026-11-24 作者）。開く先は書類の吹き出しの「名簿」と同じ画面（入口が複数でも開く先は同じ）。新しい画面は作らない
   //   絵の奥の右の棚のうち、掲示板の右から受付嬢の左まで（受付嬢と重ならない範囲）
@@ -4134,7 +4168,10 @@ const ROOM_OBJECTS = [
   { id: "receptionist", label: "受付嬢", x: 58, y: 34.3, w: 7, h: 9, act: () => tapReceptionist() }, // 絵の受付嬢（P-046：頭と肩の範囲。見える絵より少し大きめ。下端はカウンターの天板＝43.3%。今の値＝x 58, y 29.5, w 7.5, h 13.8）
   { id: "grave", label: "墓標", x: 82, y: 40, w: 4.67, h: 20, show: () => state.adventurers.some((a) => a.status === "死亡"), act: () => showRoomNotice("墓碑は準備中です。") },
   { id: "elsie", label: "エルシーの場所", ...roomPartBox("elsie"), act: () => tapRoomReaction("elsie") }, // 寝床のパーツの絵の位置（P-018。ROOM_PARTS から）
-  { id: "pen", label: "ペン", ...roomPartBox("pen"), act: () => setRoute("menu") }                              // ペンのパーツの絵の位置（P-018。ROOM_PARTS から）。★ P-038：押すとシステムメニュー（重ね窓）が開く（以前は報告メモの吹き出し）
+  { id: "pen", label: "ペン", ...roomPartBox("pen"), act: () => setRoute("menu") },                             // ペンのパーツの絵の位置（P-018。ROOM_PARTS から）。★ P-038：押すとシステムメニュー（重ね窓）が開く（以前は報告メモの吹き出し）
+  // P-058：砂時計を押すと遠征中の画面（route "expeditions"）が開く。押せる枠は砂時計の台の絵の位置から決める（ペン・エルシー・本と同じ）。机に置かれる前（show が偽）は枠も無い。
+  //   ★ 記録員バッジの入口だった「証」の枠は、この回で消した（バッジはシステムメニューの中だけ。作者）
+  { id: "hourglass", label: "砂時計", ...roomPartBox("hourglass"), act: () => setRoute("expeditions"), show: () => roomDeskShown("hourglass") }
 ];
 // 吹き出しの目次（段階2）。★ 中身は増減する前提で表にする。act は物と同じ「今ある画面を開く」だけ。
 //   ★ 入口が複数でも開く先は同じ画面（名簿はナビからも書類からも同じ名簿の画面）。show：出す条件（無ければ常に）。
@@ -4607,6 +4644,7 @@ function syncRoomView() {
   syncRoomDesk(el);
   syncRoomElsie(el);
   syncRoomHourglass(el);
+  syncRoomGauges(el);
   const stage = el.querySelector(".room-stage");
   // パーツの置き直し中の印（?dev=1）
   const editing = DEV_MODE && roomState.devEdit;
@@ -5090,21 +5128,31 @@ function renderReports() {
       </section>`;
 }
 
+// 遠征中の画面（2026-12-12・P-058）。砂時計を押すと重ね窓で開く。★ 今までホームの部屋の下に並んでいた「遠征中」のカード（expeditionProgressHtml）を、文も並びもそのまま移した。
+//   遠征が1本も無いときは、一言だけ出す（文は仮・作者未確認。ここ1か所で直せる）。閉じる（戻る）のは今ある窓と同じ ×／窓の外／Esc（setRoute("home")）。
+const EXPEDITIONS_TEXT = {
+  empty: "いま遠征に出ている隊はありません。" // 仮
+};
+function renderExpeditions() {
+  const list = getExpeditions();
+  screenHost().innerHTML = list.length === 0
+    ? `<section class="card" id="expeditionsEmpty"><div class="card-body"><div class="empty">${escapeHtml(EXPEDITIONS_TEXT.empty)}</div></div></section>`
+    : `<div id="expeditionsList">${list.map(expeditionProgressHtml).join("")}</div>`;
+}
+
 function renderHome() {
   // 重ね窓（P-033）が開いているあいだは、部屋だけを残す（窓の下に札やカードを二重に持たない）。閉じると下の全体が戻る
   if (route !== "home") { setHomeHtml(`<div id="roomSlot"></div>`); return; }
-  const expeditions = getExpeditions();
   // ★ P-050：出来事の知らせ（帰還・お金の出来事・受付嬢の話・絆・生態目録の新着・綴じの促し・体験版の終わり）と受付嬢の欄は、部屋の下から消した。
   //   知らせは受付嬢の頭の上の吹き出し（印）で気づかせ、受付嬢を押すと重ね窓（route "notices"）で開く。ここでは、吹き出しを出すかの判定に使う一覧を組むだけ。
   //   ★ 同時遠征（2026-09-20・EX-138）の「帰った順に1枚ずつ」は、窓の中の帰還の項目が「N件」を出して、帰還の画面（result）へ進む形で引き継ぐ。
   homeNoticesNow = homeNotices();
 
-  // ★ 部屋の下に残るのは、遠征中の進捗（expeditionProgressHtml）だけ。知らせの一覧に無く、P-050 のカードも消すと書いていないので、そのまま残した（仮。作者の判断待ち）
+  // ★ P-058：部屋の下の遠征中のカード（expeditionProgressHtml）も消した。遠征の進みは、砂時計の上のゲージ（ROOM_GAUGE）で見せ、砂時計を押すと
+  //   遠征中の画面（route "expeditions"・renderExpeditions）で同じカードが開く。部屋の下には付箋だけが残る。
   setHomeHtml(`
     ${stickyNoteHtml()}
     <div id="roomSlot"></div>
-
-    ${expeditions.map(expeditionProgressHtml).join("")}
   `);
 }
 
@@ -6861,7 +6909,7 @@ function renderReportDetail(reportId) {
 //   紙と打たれた文字と朱の判子。★ 見た目だけ（遊びの仕組み・データ・報告書の文面は変えない）。
 //   ★ Unity で UI は全面に差し替える前提（2026-09-21）。作り込みすぎない＝移るのは方向で、この実装ではない。
 //   ★ 画面ごとに足していく（PAPER_LOOK_ROUTES）。報告書を読む画面（段階1）→ 拠点＝home（段階2）→ 依頼掲示板＝quests → 帰還報告＝result → 冒険者名簿＝adventurers → 生態目録＝ecology → 報告メモ＝observations（EX-157）。
-const PAPER_LOOK_ROUTES = ["report", "reports", "home", "quests", "result", "adventurers", "ecology", "observations", "ledger", "menu", "notices"];
+const PAPER_LOOK_ROUTES = ["report", "reports", "home", "quests", "result", "adventurers", "ecology", "observations", "ledger", "menu", "notices", "expeditions"];
 
 // 封蝋（EX-159。2026-10-19 に朱の判子から替えた）。丸く垂れた蝋に、亀甲（六角）の押し跡。
 //   ★ 色は朱（インクの3色は崩さない。戦闘の朱と封蝋の朱は同じ色）。陰影は同じ朱の明暗だけで付ける。
