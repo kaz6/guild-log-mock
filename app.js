@@ -2940,7 +2940,7 @@ const PORTRAIT_FACE_FILES = {
 const PORTRAIT_FACE_LABELS = { a: "面接中・口あき", b: "面接中・口とじ", c: "採用です", smile: "通常の笑顔", think: "考える顔" };
 const PORTRAIT_FADE = [
   { id: "enter", label: "面接で最初に出るとき", from: null, face: "a", out: 200, in: 250, overlap: false, gap: 0 },
-  { id: "hired", label: "面接中 → 「合格です！」", from: "b", face: "c", out: 200, in: 250, overlap: false, gap: 0 }
+  { id: "hired", label: "面接中 → 「合格です！」", from: "b" /* 口パクがあったときの前の顔。P-059 以降は enter の顔（fromOf） */, face: "c", out: 200, in: 250, overlap: false, gap: 0 }
 ];
 const PORTRAIT_FADE_MAX_MS = 3000;
 const PORTRAIT_FADE_DEV_KEY = "expeditionGuildLogMockDevPortraitFade" + STORAGE_SUFFIX;
@@ -3005,6 +3005,9 @@ function portraitFadeRun(frame, imgSel, fromFace, toFace, spec, keep) {
   }
   return total;
 }
+// ★ P-059：面接の受付嬢の口パクをやめた（作者・2026-12-12）。false のあいだ、面接中の顔は表 PORTRAIT_FADE の "enter" の顔のまま「合格です！」まで変わらない（顔を決める所は表の1か所）。
+//   true に戻すと、今までの口パク（ページが変わった直後に a を0.4秒出して b に戻す）に戻る。
+const PORTRAIT_MOUTH_FLAP = false;
 const INTERVIEW_MOUTH_OPEN_MS = 400; // a を出している長さ（カード：0.3〜0.5秒）
 let interviewMouthViewKey = null; // 口パクを出した「段:ページ」の控え（描き直しでは動かさない）
 let interviewMouthOpenUntil = 0;
@@ -3030,6 +3033,7 @@ let interviewEnterHeldKey = null; // 最初に出たときの「段:ページ」
 function interviewViewKey() { return `${interviewStep}:${speechWindowPage[`iv${interviewStep}`] ?? 0}`; }
 function interviewPortraitFace() {
   if (interviewIsHired()) return portraitFadeNow("hired").face;
+  if (!PORTRAIT_MOUTH_FLAP) return portraitFadeNow("enter").face; // P-059：口パクなし。面接中は表の「最初に出るとき」の顔のまま
   if (interviewEnterHeldKey !== null && interviewEnterHeldKey === interviewViewKey()) return portraitFadeNow("enter").face;
   return interviewMouthOpenUntil > Date.now() ? "a" : "b";
 }
@@ -3038,7 +3042,7 @@ let interviewShownHired = false;
 let interviewFadeJob = null;     // いま画面の枠に付けたフェード { token, from, to, spec }
 function interviewPortraitHtml() {
   const key = `${interviewStep}:${speechWindowPage[`iv${interviewStep}`] ?? 0}`;
-  if (interviewMouthViewKey !== null && key !== interviewMouthViewKey && !prefersReducedMotion()) {
+  if (PORTRAIT_MOUTH_FLAP && interviewMouthViewKey !== null && key !== interviewMouthViewKey && !prefersReducedMotion()) {
     // 段・ページが変わった直後だけ口を開ける。400ms あとに、いま画面にある枠の印だけを b に戻す（描き直さない）
     interviewMouthOpenUntil = Date.now() + INTERVIEW_MOUTH_OPEN_MS;
     clearTimeout(interviewMouthTimer);
@@ -4521,7 +4525,8 @@ function bindPortraitFadeDev(el) {
   const sample = panel.querySelector("[data-pf-sample]");
   const q = (sel) => panel.querySelector(sel);
   const scene = () => q("[data-pf-scene]").value;
-  const fromOf = (id) => PORTRAIT_FADE.find((r) => r.id === id).from;
+  // P-059：口パクが無いので、「合格です！」へ変わる前に出ている顔は「最初に出るとき」の顔（表の from の値ではなく、いまの enter の顔）
+  const fromOf = (id) => (id === "hired" && !PORTRAIT_MOUTH_FLAP ? portraitFadeNow("enter").face : PORTRAIT_FADE.find((r) => r.id === id).from);
   const show = () => {
     const row = portraitFadeNow(scene());
     q("[data-pf-face]").value = row.face;
@@ -4531,7 +4536,7 @@ function bindPortraitFadeDev(el) {
     q("[data-pf-gap]").value = String(row.gap);
     const first = fromOf(scene()) === null; // 最初に出る場面は、消える顔が無い
     for (const sel of ["[data-pf-out]", "[data-pf-overlap]", "[data-pf-gap]"]) q(sel).disabled = first;
-    q("[data-pf-note]").textContent = first ? "何も出ていない所から出る（消える時間・重ねる・間は効かない）" : `前の顔：${PORTRAIT_FACE_LABELS[fromOf(scene())]}（口パクは今までどおり即入れ替え）`;
+    q("[data-pf-note]").textContent = first ? "何も出ていない所から出る（消える時間・重ねる・間は効かない）" : `前の顔：${PORTRAIT_FACE_LABELS[fromOf(scene())]}${PORTRAIT_MOUTH_FLAP ? "（口パクは今までどおり即入れ替え）" : "（面接中の顔は変わらない）"}`;
   };
   const replay = () => {
     if (!sample.firstChild) {
