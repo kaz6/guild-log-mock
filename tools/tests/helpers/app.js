@@ -195,4 +195,26 @@ async function openNotice(page, id) {
   await page.waitForFunction(() => route === "notices" && !!document.querySelector("#screenBody .card"), undefined, { timeout: 15_000, polling: 50 });
 }
 
-module.exports = { appReady, seedFirstReport, seedFirstCreature, openNotice, REPO, URL, PLAIN_URL, skipTitle, freshPage, interview, boardTitles, seedClearedQuests, departQuest, waitForReturn };
+// 面接を「合格です！」のページの手前まで進めながら、各ページで見えている立ち絵の顔（.interview-portrait の data-face）を集める（P-059：口パクの有無を、ページをまたいで見る）。
+//   ページを送った直後の顔を取る（以前の口パクは、ここで a が出て 400ms 後に b に戻った）。待ちは入れない（描画は同期）。
+async function interviewFaceTrail(page) {
+  const trail = [];
+  for (let i = 0; i < 60; i++) {
+    const text = await page.locator(".speech-window").innerText().catch(() => "");
+    if (/合格です！/.test(text)) return trail;
+    trail.push(await page.locator(".interview-portrait").getAttribute("data-face"));
+    const next = page.locator(".window-next").first();
+    if (await next.isVisible()) { await next.click(); continue; }
+    const named = page.locator("#interviewNameInput");
+    if (await named.isVisible()) await named.fill("カズ");
+    let pressed = false;
+    for (const name of ["面接を始める", "次へ", "お金のため"]) {
+      const b = page.getByRole("button", { name, exact: true }).first();
+      if (await b.isVisible()) { await b.click(); pressed = true; break; }
+    }
+    if (!pressed) throw new Error("面接の画面が進まない");
+  }
+  throw new Error("「合格です！」まで着かない");
+}
+
+module.exports = { interviewFaceTrail, appReady, seedFirstReport, seedFirstCreature, openNotice, REPO, URL, PLAIN_URL, skipTitle, freshPage, interview, boardTitles, seedClearedQuests, departQuest, waitForReturn };

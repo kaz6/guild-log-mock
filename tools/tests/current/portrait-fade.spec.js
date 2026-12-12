@@ -4,10 +4,10 @@
 //   場面ごとの出す顔・消える時間・出る時間・重ねるか・間は、1か所の表（PORTRAIT_FADE）に持つ。
 //   ?dev=1 のホームの「立ち絵の出し方」で数字を変えると、すぐ小さな見本の枠で流れる。変えた値は DEV 専用の鍵（ゲームのセーブとは別）に残り、
 //   「今の値を写す」に表の形で載る。?dev=1 なしでは道具は出ず、置いた値も効かない。
-// ★ 口パク（a⇔b）は今までどおり即入れ替え。動きを減らす設定のときは、ゲームの中ではフェードせず即入れ替え。
+// ★ P-059：口パク（a⇔b）はやめた。面接中の顔は「最初に出るとき」の顔のまま、「合格です！」まで変わらない。動きを減らす設定のときは、ゲームの中ではフェードせず即入れ替え。
 // ★ 時間に頼る確認は poll で待つ（決め打ちの sleep にしない）。
 const { test, expect } = require("@playwright/test");
-const { freshPage, interview, PLAIN_URL } = require("../helpers/app");
+const { freshPage, interview, interviewFaceTrail, PLAIN_URL } = require("../helpers/app");
 
 const frame = (page) => page.locator(".interview-portrait");
 const face = (page) => frame(page).getAttribute("data-face");
@@ -81,7 +81,7 @@ test.describe("立ち絵の出し方（P-037）", () => {
     await expect.poll(() => total(page)).toBe("450"); // 消える200 → 出る250
     await page.locator("[data-pf-out]").fill("800");
     await expect.poll(() => total(page)).toBe("1050");
-    expect(await page.locator("[data-pf-sample] .pfade-face[data-f='b']").evaluate((e) => getComputedStyle(e).transitionDuration), "前の顔（b）が消える").toBe("0.8s");
+    expect(await page.locator("[data-pf-sample] .pfade-face[data-f='a']").evaluate((e) => getComputedStyle(e).transitionDuration), "前の顔（面接中の顔＝最初に出るときの顔 a）が消える。P-059").toBe("0.8s");
     expect(await page.locator("[data-pf-sample] .pfade-face[data-f='c']").evaluate((e) => getComputedStyle(e).transitionDelay), "出るのは消えたあと").toBe("0.8s");
     await page.locator("[data-pf-gap]").fill("100");
     await expect.poll(() => total(page)).toBe("1150");
@@ -141,16 +141,17 @@ test.describe("立ち絵の出し方（P-037）", () => {
     const c = f.locator(".interview-face[data-f='c']");
     const a = f.locator(".interview-face[data-f='a'], .interview-face[data-f='b']");
     expect(await c.evaluate((e) => { const cs = getComputedStyle(e); return [cs.transitionDuration, cs.transitionDelay]; })).toEqual(["0.3s", "0.8s"]);
-    expect(await a.evaluateAll((els) => els.filter((e) => getComputedStyle(e).transitionDuration === "0.6s").length), "前の顔（口とじ）が600ms で消える").toBe(1);
+    expect(await a.evaluateAll((els) => els.filter((e) => getComputedStyle(e).transitionDuration === "0.6s").length), "前の顔（面接中の顔）が600ms で消える").toBe(1);
     // 終わったら inline が外れ、data-face の規則だけで c が見える
     await expect.poll(() => c.evaluate((e) => e.getAttribute("style") || ""), { timeout: 5000 }).toBe("");
     expect(await c.evaluate((e) => getComputedStyle(e).opacity)).toBe("1");
   });
 
-  test("「合格です！」へ変わるとき、消えるのは画面に出ていた口とじ（b）。口あき（a）が一瞬出てから消えることはない", async ({ page }) => {
+  test("「合格です！」へ変わるとき、消えるのは画面に出ていた面接中の顔（表の enter の顔）。ほかの顔には動きを付けない（P-059：口パクなし）", async ({ page }) => {
     await freshPage(page);
-    await putDev(page, { hired: { face: "c", out: 700, in: 300, overlap: false, gap: 0 } });
-    // 「いたしません！」のページまで進め、口パクの戻し（a → b）が終わるのを待つ（控えが a のまま残る状況を作る）
+    // 面接中の顔を b にしておく（enter＝b）。口パクがあれば、ページを送るたびに a が出るので、b のまま「合格です！」へ行けない
+    await putDev(page, { enter: { face: "b", out: 200, in: 250, overlap: false, gap: 0 }, hired: { face: "c", out: 700, in: 300, overlap: false, gap: 0 } });
+    // 「いたしません！」のページまで進める
     for (let i = 0; i < 40; i++) {
       const text = await page.locator(".speech-window").innerText().catch(() => "");
       if (/いたしません！/.test(text) && !/合格です/.test(text)) break;
@@ -159,9 +160,9 @@ test.describe("立ち絵の出し方（P-037）", () => {
       const named = page.locator("#interviewNameInput");
       if (await named.isVisible()) await named.fill("カズ");
       for (const name of ["面接を始める", "次へ", "お金のため"]) { const b = page.getByRole("button", { name, exact: true }).first(); if (await b.isVisible()) { await b.click(); break; } }
-      await page.waitForTimeout(60);
+      await expect(page.locator(".speech-window, #interviewNameInput, button").first()).toBeVisible();
     }
-    await expect.poll(() => face(page), { timeout: 3000 }).toBe("b");
+    expect(await face(page), "合格の前も、面接中の顔（enter の b）のまま").toBe("b");
     await page.locator(".window-next").first().click(); // 「合格です！」のページへ
     await expect(frame(page)).toHaveAttribute("data-pf", /^hired-/);
     await expect.poll(() => frame(page).getAttribute("data-pf-total")).toBe("1000");
@@ -182,14 +183,15 @@ test.describe("立ち絵の出し方（P-037）", () => {
     await expect.poll(() => b.evaluate((e) => parseFloat(getComputedStyle(e).opacity)), { timeout: 5000 }).toBe(1);
   });
 
-  test("口パク（a⇔b）はフェードにしない：ページが変わっても動きは付かない（即入れ替え）", async ({ page }) => {
+  test("口パクしない（P-059）：面接中の顔を b にすると、ページを送っても b のまま（a は出ない）。動きも付かない", async ({ page }) => {
     await freshPage(page);
-    await page.waitForTimeout(500); // 最初のフェードが終わるまで
-    await page.locator(".window-next").first().click();
-    expect(await face(page)).toBe("a");
-    await expect(frame(page)).not.toHaveAttribute("data-pf", /./);
-    expect(await frame(page).locator(".interview-face").evaluateAll((els) => els.map((e) => e.getAttribute("style") || ""))).toEqual(["", "", ""]);
-    await expect.poll(() => face(page), { timeout: 3000 }).toBe("b");
+    await putDev(page, { enter: { face: "b", out: 200, in: 250, overlap: false, gap: 0 } });
+    // 最初のフェードが終わって inline が外れるまで待つ
+    await expect.poll(() => frame(page).locator(".interview-face").evaluateAll((els) => els.map((e) => e.getAttribute("style") || "")), { timeout: 5000 }).toEqual(["", "", ""]);
+    const trail = await interviewFaceTrail(page); // 「合格です！」の手前まで、ページを送るたびの顔
+    expect(trail.length).toBeGreaterThan(5);
+    expect(new Set(trail), "どのページも b（a は出ない）").toEqual(new Set(["b"]));
+    expect(await face(page), "「合格です！」のページで初めて c").toBe("c"); // 動き（フェード）が付くのは、この変わり目だけ
   });
 
   test("動きを減らす設定のときは、フェードせず即入れ替え（最初も「合格です！」も）", async ({ page }) => {
@@ -227,7 +229,7 @@ test.describe("立ち絵の出し方（P-037）", () => {
     for (const f of ["a", "b", "c"]) await expect.poll(() => op(f), { message: f, timeout: 5000 }).toBe("0");
   });
 
-  test("「最初に出るとき」の顔を表で変えると、ゲームの最初のページにその顔が出る。次のページからは口パクの a／b", async ({ page }) => {
+  test("「最初に出るとき」の顔を表で変えると、ゲームの最初のページにその顔が出る。次のページ以降も、その顔のまま（P-059：口パクなし）", async ({ page }) => {
     await freshPage(page);
     await putDev(page, { enter: { face: "think", out: 200, in: 300, overlap: false, gap: 0 } });
     await expect(frame(page).locator(".interview-face")).toHaveCount(4);
@@ -237,8 +239,7 @@ test.describe("立ち絵の出し方（P-037）", () => {
     await page.evaluate(() => render());
     expect(await face(page)).toBe("think");
     await page.locator(".window-next").first().click();
-    expect(await face(page), "次のページ：口パク").toBe("a");
-    await expect.poll(() => face(page), { timeout: 3000 }).toBe("b");
+    expect(await face(page), "次のページ：顔は変わらない").toBe("think");
   });
 
   test("動きを減らす設定でも、最初の顔は表のとおり（フェードだけしない）", async ({ page }) => {

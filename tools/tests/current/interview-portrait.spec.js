@@ -2,12 +2,11 @@
 //
 // ★ 絵は3枚（a＝面接中・口あき／b＝面接中・口とじ／c＝採用です）。面接の画面の枠（.interview-portrait）にだけ重ねて置き、
 //   data-face の1枚だけ見せる。ほかの画面の受付嬢の枠は今のまま（立ち絵を入れない）。
-// ★ 会話の窓に文字送りは無いので、口パクは「段・ページが変わった直後に a を短く出して b に戻す」。
+// ★ P-059：口パク（段・ページが変わった直後に a を短く出して b に戻す）はやめた。面接中の顔は、表 PORTRAIT_FADE の「最初に出るとき」の顔のまま変わらない。
 //   c に切り替わるのは台本の「合格です！」を含むページから（ページ番号ではなく窓の中身で見る）。面接の終わりまで c のまま。
-//   prefers-reduced-motion のときは a を出さない（b のまま）。
 // ★ 時間に頼る確認は poll で待つ（決め打ちの sleep にしない）。
 const { test, expect } = require("@playwright/test");
-const { freshPage, interview } = require("../helpers/app");
+const { freshPage, interview, interviewFaceTrail } = require("../helpers/app");
 
 const face = (page) => page.locator(".interview-portrait").getAttribute("data-face");
 const FACES = ["a", "b", "c"];
@@ -56,25 +55,25 @@ test.describe("面接の受付嬢の立ち絵（P-023）", () => {
     expect(errors).toEqual([]);
   });
 
-  test("口パク：ページが変わった直後だけ a、すぐ b に戻る。描き直しだけでは a にならない", async ({ page }) => {
+  test("口パクしない（P-059）：ページを送っても顔は最初のページと同じ。描き直しても同じ（1ページ目と3ページ目が同じ顔）", async ({ page }) => {
     await freshPage(page);
     expect(await face(page), "最初のページ（P-057：表の enter の顔）").toBe("a");
-    await page.locator(".window-next").first().click(); // 続き ▼（ページが変わる）
-    expect(await face(page), "ページが変わった直後").toBe("a");
-    await expect.poll(() => face(page), { timeout: 3000 }).toBe("b");
-    // 同じページのまま描き直しても（render）口は動かない
     await page.evaluate(() => render());
-    expect(await face(page)).toBe("b");
+    expect(await face(page), "描き直しても同じ").toBe("a");
+    // 「合格です！」の手前まで、ページを送るたびの顔を集める（面接の最初から終わりの手前まで）
+    const trail = await interviewFaceTrail(page);
+    expect(trail.length, "いくつものページ（1ページ目と3ページ目を含む）を見た").toBeGreaterThan(5);
+    expect(new Set(trail), "どのページも同じ顔（口パクの a が混ざらない）").toEqual(new Set(["a"]));
   });
 
-  test("c に切り替わるのは台本の「合格です！」のページから。その前は b、そのあとは面接の終わりまで c", async ({ page }) => {
+  test("c に切り替わるのは台本の「合格です！」のページから。その前は面接中の顔（a）、そのあとは面接の終わりまで c", async ({ page }) => {
     await freshPage(page);
     await toBeforeHired(page);
     // 「……いたしません！」の溜めのページ（合格です！の1つ前）
     const before = await page.locator(".speech-window").innerText();
     expect(before).toContain("いたしません！");
     expect(before).not.toContain("合格です");
-    await expect.poll(() => face(page), { timeout: 3000 }).toBe("b");
+    expect(await face(page), "その前は面接中の顔のまま（P-059：口パクなし。表の enter の顔）").toBe("a");
     // 「合格です！」を含むページ
     await turnTo(page, /合格です！/);
     expect(await face(page)).toBe("c");
@@ -96,16 +95,12 @@ test.describe("面接の受付嬢の立ち絵（P-023）", () => {
     expect(await face(page), "最後の画面").toBe("c");
   });
 
-  test("prefers-reduced-motion のときは口パクしない（ページが変わっても a は出ない）", async ({ page }) => {
+  test("prefers-reduced-motion のときも顔は変わらない（ページが変わっても、最初の顔のまま）", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await freshPage(page);
-    const sampled = [];
-    for (let i = 0; i < 2; i++) {
-      await page.locator(".window-next").first().isVisible() && await page.locator(".window-next").first().click();
-      for (let k = 0; k < 6; k++) { sampled.push(await face(page)); await page.waitForTimeout(60); }
-    }
-    expect(sampled.length).toBeGreaterThan(0);
-    expect(sampled.filter((f) => f === "a"), "a は一度も出ない").toEqual([]);
+    const trail = await interviewFaceTrail(page);
+    expect(trail.length).toBeGreaterThan(5);
+    expect(new Set(trail), "どのページも同じ顔（表の enter の顔）").toEqual(new Set(["a"]));
   });
 
   test("ほかの画面の受付嬢の枠は今のまま（面接のあとのホーム・名簿などに立ち絵は出ない）", async ({ page }) => {
