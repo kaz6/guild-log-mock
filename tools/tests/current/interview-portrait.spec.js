@@ -143,13 +143,19 @@ test.describe("面接の受付嬢の立ち絵（P-023）", () => {
     const now = await page.evaluate(() => Date.now());
     await page.clock.pauseAt(now + 50);
   }
+  //   ★ 枠そのものではなく body の下ぜんぶを見る（描き直しで枠が入れ替わっても、新しい枠の付け外しを取りこぼさない。「しない」の試験が、見張りが外れただけで通らないように）。
   async function watchBlink(page) {
     await page.evaluate(() => {
       window.__blinkLog = [];
-      const frame = document.querySelector(".interview-portrait");
-      new MutationObserver(() => window.__blinkLog.push([Date.now(), frame.hasAttribute("data-blink")])).observe(frame, { attributes: true, attributeFilter: ["data-blink"] });
+      window.__blinkObserver?.disconnect();
+      window.__blinkObserver = new MutationObserver((records) => {
+        for (const r of records) window.__blinkLog.push([Date.now(), r.target.hasAttribute("data-blink")]);
+      });
+      window.__blinkObserver.observe(document.body, { attributes: true, attributeFilter: ["data-blink"], subtree: true });
     });
   }
+  // 見張りの終わりに、枠がまだ面接の枠として画面にあること（「しない」の試験が、枠が消えたせいで空のまま通らないように）
+  const blinkFrameAlive = (page) => expect(page.locator(".interview-portrait")).toHaveCount(1);
   const blinkLog = (page) => page.evaluate(() => window.__blinkLog);
 
   test("まばたきの絵は枠に1枚（顔の3枚とは別）。ふだんは見えず、data-blink のあいだ顔 a の上に出る（P-060）", async ({ page }) => {
@@ -220,6 +226,7 @@ test.describe("面接の受付嬢の立ち絵（P-023）", () => {
     await watchBlink(page);
     await page.clock.runFor(30_000);
     expect(await blinkLog(page), "b のあいだはまばたきしない").toEqual([]);
+    await blinkFrameAlive(page);
     await page.evaluate(() => { setPortraitFadeDev("enter", { face: "a" }); render(); });
     await watchBlink(page);
     await page.clock.runFor(30_000);
@@ -234,6 +241,7 @@ test.describe("面接の受付嬢の立ち絵（P-023）", () => {
     await watchBlink(page);
     await page.clock.runFor(30_000);
     expect(await blinkLog(page)).toEqual([]);
+    await blinkFrameAlive(page);
   });
 
   test("まばたきしない：フェードの最中（顔の img に inline の opacity があるあいだ）。「合格です！」（c）のあとも止まる", async ({ page }) => {
@@ -254,6 +262,7 @@ test.describe("面接の受付嬢の立ち絵（P-023）", () => {
     await watchBlink(page);
     await page.clock.runFor(30_000);
     expect(await blinkLog(page), "c のあいだはまばたきしない").toEqual([]);
+    await blinkFrameAlive(page);
   });
 
   test("止め方：PORTRAIT_BLINK.on を false にすると、まばたきの絵も出さず、まばたきもしない", async ({ page }) => {
@@ -264,6 +273,7 @@ test.describe("面接の受付嬢の立ち絵（P-023）", () => {
     await watchBlink(page);
     await page.clock.runFor(30_000);
     expect(await blinkLog(page)).toEqual([]);
+    await blinkFrameAlive(page);
   });
 
   test("面接のあと（枠が無い画面）にまばたきの絵・時計は残らない。ほかの画面の受付嬢にまばたきの絵は入らない", async ({ page }) => {
