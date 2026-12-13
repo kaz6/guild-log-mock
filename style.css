@@ -186,6 +186,21 @@ button {
   pointer-events: none;
   user-select: none;
 }
+/* P-060：まばたき（試し）。目を閉じた顔 a を、顔 a の上に重ねて置く。枠の data-blink が付いている間（かつ顔 a のとき）だけ見せる（即入れ替え）。 */
+.interview-portrait .interview-blink {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: 50% 100%;
+  opacity: 0;
+  pointer-events: none;
+  user-select: none;
+}
+.interview-portrait[data-face="a"][data-blink="1"] .interview-blink {
+  opacity: 1;
+}
 .interview-portrait[data-face="a"] .interview-face[data-f="a"],
 .interview-portrait[data-face="b"] .interview-face[data-f="b"],
 .interview-portrait[data-face="c"] .interview-face[data-f="c"],

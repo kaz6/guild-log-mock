@@ -3082,9 +3082,49 @@ function interviewPortraitHtml() {
   const faces = Object.keys(PORTRAIT_FACE_FILES).filter((f) => shown.has(f));
   // フェードの始まりまで（動きが付くまで）の1コマが飛び出さないよう、初めの状態を inline で置いておく（前の顔が見えている／最初は何も見えていない）
   const startOpacity = (f) => (scene ? ` style="opacity:${f === from ? 1 : 0}"` : "");
+  interviewBlinkSchedule(); // P-060：まばたきの時計（枠が描かれているあいだ回る。すでに回っていれば何もしない）
   return `<div class="reception-portrait interview-portrait" data-face="${face}"${scene ? ` data-pf="${interviewFadeJob.token}"` : ""} aria-hidden="true">${
     faces.map((f) => `<img class="interview-face" data-f="${f}" src="${WEB_ASSET_DIR}portrait/${PORTRAIT_FACE_FILES[f]}" alt="" draggable="false"${startOpacity(f)} />`).join("")
-  }</div>`;
+  }${PORTRAIT_BLINK.on ? `<img class="interview-blink" src="${WEB_ASSET_DIR}portrait/${PORTRAIT_BLINK.img}" alt="" draggable="false" />` : ""}</div>`;
+}
+
+// ★ P-060：面接の受付嬢の「まばたき」（試し・作者 2026-12-13）。口パク（PORTRAIT_MOUTH_FLAP）をやめて面接中の顔が止まったので、しゃべる感じは出さずに「生きている」感じだけ足す。
+//   目を閉じた絵は顔 a の分しか無いので、まばたきするのは「いま顔 a を出している」ときだけ（enter の顔を b にした ?dev=1 のときはしない）。
+//   フェード（enter・hired）の最中・「合格です！」（c）のあと・動きを減らす設定のときはしない。切り替えはフェードせず即入れ替え（枠の data-blink を付け外しするだけ）。
+//   ★ 値は全部この表の1か所。止めるときは on を false に（口パクの値 PORTRAIT_MOUTH_FLAP とは別）。
+const PORTRAIT_BLINK = {
+  on: true,
+  img: "uketsuke-interview-a-blink.webp", // 目を閉じた顔 a（assets/web/portrait/。作り方は tools/make-blink.py）
+  minMs: 3000, maxMs: 7000,               // 次のまばたきまで（この間でばらつかせる）
+  closedMs: 120,                          // 目を閉じている長さ
+  doubleRate: 0.2,                        // 続けて2回する割合（5回に1回）
+  doubleGapMs: 120                        // 2回続けるときの、目が開いている間
+};
+let interviewBlinkTimer = null;
+// 枠が「いま、まばたきしてよい」状態か（顔 a が出ていて、フェードの最中でなく、動きを減らす設定でない）
+function interviewBlinkAllowed(frame) {
+  if (!PORTRAIT_BLINK.on || !frame || prefersReducedMotion()) return false;
+  if (frame.dataset.face !== "a" || interviewIsHired()) return false;
+  return ![...frame.querySelectorAll(".interview-face")].some((i) => i.style.opacity !== ""); // フェードの最中は顔の img に inline の opacity が付いている
+}
+function interviewBlinkClose(rounds) {
+  const frame = document.querySelector(".interview-portrait");
+  if (!interviewBlinkAllowed(frame)) return;
+  frame.setAttribute("data-blink", "1");
+  setTimeout(() => {
+    document.querySelector(".interview-portrait")?.removeAttribute("data-blink");
+    if (rounds > 1) setTimeout(() => interviewBlinkClose(rounds - 1), PORTRAIT_BLINK.doubleGapMs);
+  }, PORTRAIT_BLINK.closedMs);
+}
+function interviewBlinkSchedule() {
+  if (!PORTRAIT_BLINK.on || interviewBlinkTimer !== null) return;
+  const B = PORTRAIT_BLINK;
+  interviewBlinkTimer = setTimeout(() => {
+    interviewBlinkTimer = null;
+    if (!document.querySelector(".interview-portrait")) return; // 面接の枠が無い（面接のあと）なら止める。次に枠を描くとき interviewPortraitHtml が再び始める
+    interviewBlinkClose(Math.random() < B.doubleRate ? 2 : 1);
+    interviewBlinkSchedule();
+  }, B.minMs + Math.random() * (B.maxMs - B.minMs));
 }
 
 function renderInterview() {
@@ -4309,7 +4349,7 @@ function artPreloadUrls() {
   const otherLayers = ["spring", "summer", "autumn", "winter"].flatMap((se) => ["morning", "noon", "evening"].flatMap((t) => { const f = roomLayerFiles(se, t); return f.dp ? [f.st, f.dp] : [f.st]; }));
   const portrait = (f) => `${WEB_ASSET_DIR}portrait/${PORTRAIT_FACE_FILES[f]}`;
   const home = (name) => ROOM_ASSET_DIR + name;
-  const interviewArt = [portrait("a"), portrait("b"), portrait("c"), `${WEB_ASSET_DIR}icons/recorder-badge.webp`];
+  const interviewArt = [portrait("a"), portrait("b"), portrait("c"), ...(PORTRAIT_BLINK.on ? [`${WEB_ASSET_DIR}portrait/${PORTRAIT_BLINK.img}`] : []), `${WEB_ASSET_DIR}icons/recorder-badge.webp`]; // P-060：目を閉じた顔 a も面接の絵の組
   const homeArt = [...nowLayers.map(home), home("summer-uketsuke.webp"), ...ROOM_PARTS.map((p) => home(p.img)), home(ROOM_HOURGLASS.glassImg), home(ROOM_ELSIE_POSES.sleep.img)];
   // ★ タイトルの次に出る画面の絵を先頭に（P-042 追記2）：保存が無ければ面接（立ち絵 a・b・c とバッジ）、面接を終えていればホーム（今のホームの絵とエルシーの寝姿）。そのあとは P-041 の順
   const head = state.player?.interviewDone ? homeArt : interviewArt;
