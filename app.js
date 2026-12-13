@@ -4349,7 +4349,7 @@ function artPreloadUrls() {
   const otherLayers = ["spring", "summer", "autumn", "winter"].flatMap((se) => ["morning", "noon", "evening"].flatMap((t) => { const f = roomLayerFiles(se, t); return f.dp ? [f.st, f.dp] : [f.st]; }));
   const portrait = (f) => `${WEB_ASSET_DIR}portrait/${PORTRAIT_FACE_FILES[f]}`;
   const home = (name) => ROOM_ASSET_DIR + name;
-  const interviewArt = [portrait("a"), portrait("b"), portrait("c"), ...(PORTRAIT_BLINK.on ? [`${WEB_ASSET_DIR}portrait/${PORTRAIT_BLINK.img}`] : []), `${WEB_ASSET_DIR}icons/recorder-badge.webp`]; // P-060：目を閉じた顔 a も面接の絵の組
+  const interviewArt = [portrait("a"), portrait("b"), portrait("c"), `${WEB_ASSET_DIR}icons/recorder-badge.webp`];
   const homeArt = [...nowLayers.map(home), home("summer-uketsuke.webp"), ...ROOM_PARTS.map((p) => home(p.img)), home(ROOM_HOURGLASS.glassImg), home(ROOM_ELSIE_POSES.sleep.img)];
   // ★ タイトルの次に出る画面の絵を先頭に（P-042 追記2）：保存が無ければ面接（立ち絵 a・b・c とバッジ）、面接を終えていればホーム（今のホームの絵とエルシーの寝姿）。そのあとは P-041 の順
   const head = state.player?.interviewDone ? homeArt : interviewArt;
@@ -4358,6 +4358,7 @@ function artPreloadUrls() {
     ...interviewArt,
     ...homeArt,
     portrait("smile"), portrait("think"),
+    ...(PORTRAIT_BLINK.on ? [`${WEB_ASSET_DIR}portrait/${PORTRAIT_BLINK.img}`] : []), // P-060：目を閉じた顔 a。最初のまばたきは3秒以降＝先頭の組（a・b・c とバッジ）には入れない（枠の img は描画のときに自分で読み込み始める）
     ...otherLayers.map(home),
     ...Object.values(ROOM_ELSIE_POSES).map((p) => home(p.img))
   ];

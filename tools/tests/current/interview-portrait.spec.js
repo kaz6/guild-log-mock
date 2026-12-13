@@ -174,6 +174,12 @@ test.describe("面接の受付嬢の立ち絵（P-023）", () => {
     expect(closed.blinkOp, "まばたき中は目を閉じた絵が見える").toBe("1");
     expect(closed.blinkAfterA, "顔 a より手前（あとに置く）").toBe(true);
     expect((await info(false)).blinkOp, "ふだんは見えない").toBe("0");
+    // 先読みの一覧には入っている。ただし先頭の組（次に出る画面の絵）には入れない（先頭は a・b・c とバッジのまま）
+    await page.waitForFunction(() => artPreload.started);
+    const pre = await page.evaluate(() => ({ urls: artPreload.urls, head: artPreload.headCount }));
+    const at = pre.urls.findIndex((u) => u.endsWith("uketsuke-interview-a-blink.webp"));
+    expect(at, "先読みに入っている").toBeGreaterThanOrEqual(0);
+    expect(at, "先頭の組には入れない").toBeGreaterThanOrEqual(pre.head);
   });
 
   test("まばたきは3〜7秒に1回、目を閉じるのは120ms（偽の時計で進める。値を決め打ちにして1回の長さと間隔を確かめる）", async ({ page }) => {
