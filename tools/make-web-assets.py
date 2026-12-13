@@ -46,6 +46,7 @@ TARGETS = [
     ("portrait/uketsuke-interview-a.png", 200, 90),
     ("portrait/uketsuke-interview-b.png", 200, 90),
     ("portrait/uketsuke-interview-c.png", 200, 90),
+    ("portrait/uketsuke-interview-a-blink.png", 200, 90),  # まばたき（P-060。目を閉じた顔 a。tools/make-blink.py の出力）
     ("portrait/uketsuke-smile.png", 200, 90),
     ("portrait/uketsuke-think.png", 200, 90),
     # デフォルメの受付嬢（指し棒）。★ 置き場所がまだ無い（画面に出していない）ので、表示の幅が決まっていない。
