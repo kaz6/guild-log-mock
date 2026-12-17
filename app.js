@@ -5670,11 +5670,20 @@ function renderQuests() {
   const boardQuests = buildBoardQuests(clearedQuestIds, state.reports);
   // ★ 頼まれごと（固有依頼。EX-165）は6枠の外に1枠。選択の掃除では枠の中と同じに扱う
   const bondQuest = bondBoardQuest();
+  // ★ 緊急依頼（捜索・最後の手がかり）は `buildBoardQuests` の外で、掲示板の先頭に足す（下の unshift）。
+  //   足す条件を**掃除より前**に決めておく（2026-12-17・P-061）。掃除のあとに決めていたので、
+  //   緊急依頼を押すたびに「掲示板に無い」とみなされて選択が外れ、出発できなかった。
+  //   ★ 出撃中・チェーンの枠がふさがっているときは掲示板に出ないので、掃除の対象のまま（今までどおり外れる）。
+  const searchChain = state.searchChain;
+  const urgentQuestId = searchChain ? (searchChain.stage === 2 ? "quest_caravan_lastchance" : "quest_caravan_search") : null;
+  const urgentQuest = urgentQuestId ? getQuest(urgentQuestId) : null;
+  const urgentOnBoard = !!urgentQuest && !isQuestOnExpedition(urgentQuest.id) && !chainSlotBusy();
   if (selectedQuestId) {
     const selected = getQuest(selectedQuestId);
     // ★ 枠あふれで落ちたものも掃除の対象（2026-09-15・EX-102）。表示判定だけを見ていると、
     //   枠から押し出された依頼が選ばれたまま残る。
-    if (selected && !boardQuests.some((quest) => quest.id === selected.id) && selected.id !== bondQuest?.id) selectedQuestId = null;
+    if (selected && !boardQuests.some((quest) => quest.id === selected.id) && selected.id !== bondQuest?.id
+      && !(urgentOnBoard && selected.id === urgentQuest.id)) selectedQuestId = null;
   }
   const selectedQuest = getQuest(selectedQuestId);
   const expeditionBlock = expeditionBlockedMessage(selectedAdventurerIds);
@@ -5689,9 +5698,6 @@ function renderQuests() {
   const timeOptions = ["朝", "昼", "夕方", "夜"];
   const weatherOptions = ["晴れ", "曇り", "小雨", "霧", "風が強い"];
 
-  const searchChain = state.searchChain;
-  const urgentQuestId = searchChain ? (searchChain.stage === 2 ? "quest_caravan_lastchance" : "quest_caravan_search") : null;
-  const urgentQuest = urgentQuestId ? getQuest(urgentQuestId) : null;
   // ★ 掲示板から消えている理由のうち、**待機中だけ**を1行で出す（2026-09-14・EX-095）。
   //   「解決済み」は出さない——勝った回の結末文が既に言っているので、二度書かない。
   //   「戻ってきた」も出さない——**忘れた頃に掲示板にある**のが設計7の質感で、告知すると「イベント発生」になる。
@@ -5703,7 +5709,7 @@ function renderQuests() {
     !quest.hidden && isQuestUnlocked(quest, clearedQuestIds)
     && questBoardVisibility(quest, state.reports).reason === "待機中");
   // ★ 緊急依頼も同じ規則で下ろす（2026-09-20・EX-138）。出ている間は掲示板に残さない。
-  if (urgentQuest && !isQuestOnExpedition(urgentQuest.id) && !chainSlotBusy()) boardQuests.unshift(urgentQuest);
+  if (urgentOnBoard) boardQuests.unshift(urgentQuest);
 
   screenHost().innerHTML = `
     <div class="weather-bar">
