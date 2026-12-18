@@ -2110,6 +2110,48 @@ function missingLineText(missingIds, party) {
   return `退く途中で${names}の姿を見失った。立っている者だけでは戻って捜せず、${names}を連れ帰れなかった。`;
 }
 
+// ── 捜索の恩（隊商）（2026-12-18・P-062）──────────────────────────────────
+// 隊商を取り戻した捜索（見つけた回＝`hiddenTags.searchSuccess === true`）に出ていた者を、
+// そのあとの最初の隊商護衛の報告書の出発のところで、隊商の新入りが名指しする。
+// ★ 新しい状態は持たない：誰が出たかは、取り戻した捜索の報告書（`adventurerIds`）から引く。
+//   「そのあとの最初の護衛」かは、報告書の棚（新しい順）で護衛・捜索2件のうち**いちばん新しいもの**が
+//   取り戻した捜索かどうかで決まる（護衛を1回挟んだ／隊商を失った（stage2 の見つからなかった回）なら出ない）。
+// ★ 乱数を使わない（missingLineText と同じ考え）。出ない報告書の結果・本文には一切触れない。
+// ★ 文面・話し手は仮（作者が書き直す）。直す場所はこの1か所：呼び名（speaker）と3つの文。
+const CARAVAN_GRATITUDE = {
+  speaker: "そばかすの商隊新入り",
+  // 取り戻した者が今回の護衛にいる
+  here: (speaker, names) => `出発の前、${speaker}が${names}の前で足を止めた。『あのときは、捜しに来てくれて』とだけ言って、頭を下げた。`,
+  // 取り戻した者は今回の護衛にいない（名簿には居る）
+  away: (speaker, names) => `出発の前、${speaker}に${names}のことを聞かれた。あのとき捜しに来てくれた礼を、伝えてほしいそうだ。`,
+  // エルシーが取り戻した側にいて、今回の護衛にもいる
+  dog: (speaker, name) => `${speaker}は干し肉を一切れ、${name}の前に置いていった。`
+};
+
+function recoveredCaravanFinderIds() {
+  const chainQuestIds = ["quest_caravan_escort", "quest_caravan_search", "quest_caravan_lastchance"];
+  const last = (state.reports ?? []).find((report) => chainQuestIds.includes(report.questId));
+  if (!last || last.hiddenTags?.searchChain !== true || last.hiddenTags?.searchSuccess !== true) return [];
+  return Array.isArray(last.adventurerIds) ? last.adventurerIds : [];
+}
+
+function caravanGratitudeLines(party) {
+  const ids = recoveredCaravanFinderIds();
+  if (ids.length === 0) return [];
+  const { speaker } = CARAVAN_GRATITUDE;
+  // 名簿にいる者だけ（行方不明・死亡は触れない）。エルシーは人の列に入れず、犬の行で扱う
+  const finders = ids.filter((id) => id !== "adv_elsie").map(getAdventurer).filter((adv) => adv && !adv.missing);
+  const here = finders.filter((adv) => party.some((member) => member.id === adv.id));
+  const away = finders.filter((adv) => !here.includes(adv));
+  const join = (list) => list.map(getDisplayName).join("と");
+  const lines = [];
+  if (here.length > 0) lines.push(CARAVAN_GRATITUDE.here(speaker, join(here)));
+  if (away.length > 0) lines.push(CARAVAN_GRATITUDE.away(speaker, join(away)));
+  const elsie = getAdventurer("adv_elsie");
+  if (ids.includes("adv_elsie") && elsie && !elsie.missing && partyHasElsie(party)) lines.push(CARAVAN_GRATITUDE.dog(speaker, getDisplayName(elsie)));
+  return lines;
+}
+
 function applyMissingFromReport(report) {
   const ids = report?.hiddenTags?.missingIds;
   if (!Array.isArray(ids) || ids.length === 0) return;
@@ -11739,6 +11781,8 @@ function generateReportBody(expedition) {
       return advItems.length > 0 ? `${getDisplayName(adv)}：${advItems.join("・")}` : null;
     }).filter(Boolean);
     add("", `支給品：${caravanSupplyDesc.length > 0 ? caravanSupplyDesc.join(" / ") : "なし"}。`);
+    // ★ 捜索の恩（2026-12-18・P-062）：隊商を取り戻したあと最初の護衛だけ、出発のところに名指しの行を出す。乱数は使わない
+    caravanGratitudeLines(party).forEach((text) => add("action", text));
 
     const caravanLogs = generateCaravanEscortLogs(quest, party, adventurerItemIds, rng, { itemIds, departConditions, tensionValue });
     caravanLogs.forEach((line) => add(line.kind, line.text, line.tag));
